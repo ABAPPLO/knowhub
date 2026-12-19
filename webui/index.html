@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>knowhub 知识库平台 · MVP 验收</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">KH</div>
+      <div>
+        <div class="brand-name">knowhub</div>
+        <div class="brand-sub">知识层 · MVP</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <button class="nav-item active" data-page="dash">📊 概览</button>
+      <button class="nav-item" data-page="rag">💬 RAG 问答</button>
+      <button class="nav-item" data-page="docs">📁 文档中心</button>
+      <button class="nav-item" data-page="graph">🕸️ 知识图谱</button>
+      <button class="nav-item" data-page="onto">🧩 本体管理</button>
+      <button class="nav-item" data-page="proc">🧭 流程中心</button>
+      <button class="nav-item" data-page="extr">🔍 抽取审核</button>
+      <button class="nav-item" data-page="tasks">⚙️ 任务队列</button>
+      <button class="nav-item" data-page="keys">🔑 Key 管理</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div id="health-dot" class="dot"></div>
+      <span id="health-text">检测中…</span>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="topbar">
+      <h1 id="page-title">概览</h1>
+      <div class="key-box">
+        <input id="api-key" type="password" placeholder="X-API-Key（粘贴 admin key）" spellcheck="false">
+        <button id="key-save">保存</button>
+        <span id="key-state" class="muted">未设置</span>
+      </div>
+    </header>
+    <section id="page"></section>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

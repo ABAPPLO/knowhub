@@ -1,0 +1,86 @@
+# 云端/服务器一键演示栈（MVP 验收用）：postgres + app + 假 embedding/LLM + webui。
+# 与 compose.yaml（2 容器最小生产栈）的区别：内置确定性假端点使 RAG/抽取链路完整可演示，
+# 并附带 webui（前端静态 + 同源反代），一条命令对外网/局域网提供 http://<服务器IP>:5173。
+#
+# 用法（服务器需已装 docker + docker compose 插件）：
+#   KNOWHUB_ADMIN_API_KEY=$(openssl rand -hex 16 | sed 's/^/kh_/') \
+#     docker compose -f compose.cloud.yaml up -d --build
+#   浏览器访问 http://<服务器IP>:5173/ ，API Key 用上面的 KNOWHUB_ADMIN_API_KEY。
+#
+# 接真实 GPU 模型端点时：删除两个 fake 服务，改用
+#   EMBEDDING_BASE_URL / EMBEDDING_MODEL / EMBEDDING_DIMENSION（如 vLLM 承载 BGE 系中文模型）
+#   EXTRACTION_BASE_URL / EXTRACTION_MODEL（OpenAI 兼容 chat/completions）
+# 并注意 EMBEDDING_DIMENSION 首次建库即固化（换维度需清 pgdata 卷重建）。
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: knowhub
+      POSTGRES_PASSWORD: knowhub
+      POSTGRES_DB: knowhub
+    volumes:
+      - pgdata-cloud:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U knowhub -d knowhub"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      KNOWHUB_DATABASE_URL: postgresql+asyncpg://knowhub:knowhub@postgres:5432/knowhub
+      KNOWHUB_ADMIN_API_KEY: ${KNOWHUB_ADMIN_API_KEY:-}
+      EMBEDDING_BASE_URL: http://fake-embedding:8080
+      EMBEDDING_MODEL: fake-bge
+      EMBEDDING_DIMENSION: "256"
+      EXTRACTION_BASE_URL: http://fake-llm:8080
+      EXTRACTION_MODEL: fake-extractor
+      HYBRID_SEARCH_ENABLED: "true"
+    volumes:
+      - files-cloud:/data/files
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fake-embedding:
+        condition: service_started
+      fake-llm:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      retries: 6
+
+  fake-embedding:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    command: ["python", "docker/fake_sidecar.py", "embedding"]
+    environment:
+      FAKE_DIMENSION: "256"
+
+  fake-llm:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    command: ["python", "docker/fake_sidecar.py", "llm"]
+
+  webui:
+    image: python:3.12-slim
+    working_dir: /webui
+    volumes:
+      - ./webui:/webui:ro
+    environment:
+      KH_BACKEND: http://app:8000
+      KH_FRONTEND_PORT: "80"
+    ports:
+      - "5173:80"
+    depends_on:
+      app:
+        condition: service_started
+
+volumes:
+  pgdata-cloud:
+  files-cloud:

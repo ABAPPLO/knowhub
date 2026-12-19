@@ -1,0 +1,47 @@
+# 生产栈（NFR-D1 一键自举）：2 容器 = postgres + app（design.md §11.1）
+# 用法：docker compose up -d && curl http://localhost:8000/readyz
+services:
+  postgres:
+    image: pgvector/pgvector:pg16 # 官方维护镜像，内含 pgvector / pg_trgm
+    environment:
+      POSTGRES_USER: knowhub
+      POSTGRES_PASSWORD: knowhub
+      POSTGRES_DB: knowhub
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U knowhub -d knowhub"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      KNOWHUB_DATABASE_URL: postgresql+asyncpg://knowhub:knowhub@postgres:5432/knowhub
+      KNOWHUB_ADMIN_API_KEY: ${KNOWHUB_ADMIN_API_KEY:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-large-zh-v1.5}
+      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-1024}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EXTRACTION_BASE_URL: ${EXTRACTION_BASE_URL:-}
+      EXTRACTION_MODEL: ${EXTRACTION_MODEL:-}
+      HYBRID_SEARCH_ENABLED: ${HYBRID_SEARCH_ENABLED:-false}
+      RERANK_BASE_URL: ${RERANK_BASE_URL:-}
+      KNOWHUB_LOG_LEVEL: ${KNOWHUB_LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+    volumes:
+      - files-data:/data/files
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      retries: 6
+
+volumes:
+  pgdata:
+  files-data:
