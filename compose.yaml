@@ -15,7 +15,9 @@ services:
       retries: 10
 
   app:
-    build: ./docker
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     environment:
       KNOWHUB_DATABASE_URL: postgresql+asyncpg://knowhub:knowhub@postgres:5432/knowhub
       KNOWHUB_ADMIN_API_KEY: ${KNOWHUB_ADMIN_API_KEY:-}

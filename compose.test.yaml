@@ -18,7 +18,9 @@ services:
       retries: 10
 
   app:
-    build: ./docker
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     environment:
       KNOWHUB_DATABASE_URL: postgresql+asyncpg://knowhub:knowhub@postgres:5432/knowhub
       # 测试栈固定 bootstrap admin key（格式 kh_<32hex>）
@@ -41,7 +43,9 @@ services:
         condition: service_started
 
   fake-embedding:
-    build: ./docker
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     command: ["python", "docker/fake_sidecar.py", "embedding"]
     environment:
       FAKE_DIMENSION: "256"
@@ -49,7 +53,9 @@ services:
       - "8080"
 
   fake-llm:
-    build: ./docker
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     command: ["python", "docker/fake_sidecar.py", "llm"]
     expose:
       - "8080"

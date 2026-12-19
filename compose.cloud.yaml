@@ -27,7 +27,9 @@ services:
       retries: 10
 
   app:
-    build: ./docker
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     environment:
       KNOWHUB_DATABASE_URL: postgresql+asyncpg://knowhub:knowhub@postgres:5432/knowhub
       KNOWHUB_ADMIN_API_KEY: ${KNOWHUB_ADMIN_API_KEY:-}
@@ -52,13 +54,17 @@ services:
       retries: 6
 
   fake-embedding:
-    build: ./docker
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     command: ["python", "docker/fake_sidecar.py", "embedding"]
     environment:
       FAKE_DIMENSION: "256"
 
   fake-llm:
-    build: ./docker
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     command: ["python", "docker/fake_sidecar.py", "llm"]
 
   webui:
