@@ -307,3 +307,7 @@ def main() -> None:  # `python -m knowhub.app.main`
 
 def get_app_factory() -> FastAPI:
     return create_app()
+
+
+if __name__ == "__main__":
+    main()
