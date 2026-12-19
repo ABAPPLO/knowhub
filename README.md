@@ -14,6 +14,18 @@ curl http://localhost:8000/readyz        # {"status":"ready"}
 # 部署/环境变量/REST 与 MCP 调用示例：docs/deployment.md
 ```
 
+## 云端/服务器演示栈（含 webui 前端）
+
+```bash
+KNOWHUB_ADMIN_API_KEY=$(openssl rand -hex 16 | sed 's/^/kh_/') \
+  docker compose -f compose.cloud.yaml up -d --build
+curl http://localhost:8000/readyz
+python3 scripts/seed_demo.py --base-url http://localhost:8000 --admin-key $KNOWHUB_ADMIN_API_KEY   # 灌样例数据
+# 浏览器访问 http://<服务器IP>:5173/ ，API Key 用上面的 KNOWHUB_ADMIN_API_KEY
+```
+
+栈内含确定性假 embedding/LLM 端点（`docker/fake_sidecar.py`），RAG/抽取全链路可演示；接真实 GPU 模型端点的方法见 `compose.cloud.yaml` 头部注释。
+
 ## 测试（NFR-M1，一键命令）
 
 ```bash
