@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: pytest tests/unit -q
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 起验收栈（postgres + app + 假 embedding/LLM sidecar）
+        run: docker compose -f compose.test.yaml up -d --build
+      - name: 等待就绪
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8000/readyz && break || sleep 2
+          done
+          curl -sf http://localhost:8000/readyz
+      - run: pip install -e ".[dev]"
+      - name: 集成测试（AC-1..AC-19 路径）
+        env:
+          KNOWHUB_TEST_BASE_URL: http://localhost:8000
+          KNOWHUB_TEST_ADMIN_KEY: kh_0123456789abcdef0123456789abcdef
+        run: pytest tests/integration -q
+      - name: 冒烟（A3 证据）
+        run: python scripts/smoke.py --base-url http://localhost:8000 --admin-key kh_0123456789abcdef0123456789abcdef
+      - if: always()
+        run: docker compose -f compose.test.yaml down -v
