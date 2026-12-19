@@ -66,7 +66,8 @@ class ObservabilityMiddleware:
             method = scope.get("method", "?")
             path = scope.get("path", "?")
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
-            label_path = path_template or path
+            # 未匹配路由不得以原始路径作标签（无界基数可被匿名注入，评审 M1）——固定为 unmatched
+            label_path = path_template or "unmatched"
             if not path.startswith("/metrics"):
                 HTTP_REQUESTS_TOTAL.labels(method=method, path=label_path, status=status_box[0]).inc()
                 HTTP_REQUEST_DURATION_SECONDS.labels(method=method, path=label_path).observe(duration_ms / 1000)
@@ -105,17 +106,7 @@ class McpAuthMiddleware:
         provided = headers.get("X-API-Key")
 
         async def send_error(code: str, message: str, status: int) -> None:
-            import json as _json
-
-            body = _json.dumps({"code": code, "message": message, "request_id": None}).encode()
-            await send(
-                {
-                    "type": "http.response.start",
-                    "status": status,
-                    "headers": [(b"content-type", b"application/json")],
-                }
-            )
-            await send({"type": "http.response.body", "body": body})
+            await _send_json_error(scope, send, status, code, message)
 
         try:
             async with container.session_factory() as session:
@@ -125,6 +116,55 @@ class McpAuthMiddleware:
             await send_error(exc.code, exc.message, exc.status_code)
             return
         await self.app(scope, receive, send)
+
+
+async def _send_json_error(scope: Scope, send: Send, status: int, code: str, message: str) -> None:
+    """统一错误 JSON（FR-7.2）：{code, message, request_id}，供中间件层直接产出。"""
+    import json as _json
+
+    state = scope.setdefault("state", {})
+    body = _json.dumps(
+        {"code": code, "message": message, "request_id": state.get("request_id")},
+        ensure_ascii=False,
+    ).encode()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status,
+            "headers": [(b"content-type", b"application/json")],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
+
+
+class UnmatchedPathGuard:
+    """根挂载 MCP 的兜底包装（评审 M2 修复）：非 /mcp 路径不落入 MCP ASGI。
+
+    未匹配路由（含 /api/v1 下不存在路径、方法不匹配）此前落到根挂载的 MCP ASGI，
+    返回纯文本 404，绕过统一错误结构与鉴权。此处统一：先过 X-API-Key 鉴权
+    （NFR-S1，与 REST 同一依赖），再返回统一 JSON 404（FR-7.2，code=NOT_FOUND）。
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("path", "").startswith("/mcp"):
+            await self.app(scope, receive, send)
+            return
+        app = scope.get("app")
+        container = getattr(app.state, "container", None) if app is not None else None
+        if container is not None:
+            provided = MutableHeaders(scope=scope).get("X-API-Key")
+            try:
+                async with container.session_factory() as session:
+                    await container.auth.authenticate(session, provided)
+            except AppError as exc:
+                await _send_json_error(scope, send, exc.status_code, exc.code, exc.message)
+                return
+        await _send_json_error(
+            scope, send, 404, "NOT_FOUND", f"路径不存在：{scope.get('path', '')}"
+        )
 
 
 @asynccontextmanager
@@ -233,8 +273,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(processes.router)
     app.include_router(tasks.router)
 
-    # MCP：Streamable HTTP 挂载 /mcp（根挂载，FastAPI 路由先匹配；D-MCP 传输）
-    app.mount("/", mcp_asgi)
+    # MCP：Streamable HTTP 挂载 /mcp（根挂载，FastAPI 路由先匹配；D-MCP 传输）。
+    # 非 /mcp 的未匹配路径由 UnmatchedPathGuard 统一走鉴权 + JSON 404（评审 M2）。
+    app.mount("/", UnmatchedPathGuard(mcp_asgi))
 
     app.add_middleware(McpAuthMiddleware)
     app.add_middleware(ObservabilityMiddleware)
