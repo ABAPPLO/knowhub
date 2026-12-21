@@ -6,7 +6,6 @@ import re
 import secrets
 import sqlite3
 import traceback
-import uuid
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from http.cookies import SimpleCookie
@@ -15,48 +14,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 import yaml
 from content import extract, digest, retrieve
+from common import now, new, dump, Problem, require, text, exists, fingerprint
+import studio
+import assets
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = Path(os.getenv('KNOWHUB_DB', ROOT / 'knowhub_mvp/data/knowhub.sqlite3'))
 API = '/api/v1'
 SAMPLE = 'NC-WT-02'
-
-
-def now():
-    return datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z')
-
-
-def new(prefix):
-    return prefix+'-'+uuid.uuid4().hex[:16]
-
-
-def dump(obj):
-    return json.dumps(obj, ensure_ascii=False, sort_keys=True, allow_nan=False)
-
-
-class Problem(Exception):
-    def __init__(self,status,code,message,**info):
-        self.status = status
-        self.body = dict(error=code,message=message,**info)
-
-
-def require(ok, message='参数不完整或格式不正确', code='invalid_request', status=422, **details):
-    if not ok:
-        raise Problem(status,code,message,**details)
-
-
-def text(value, limit=200):
-    require(isinstance(value,str) and value.strip() and len(value)<=limit, f'请填写有效内容，最多 {limit} 字')
-    return value.strip()
-
-
-def exists(value):
-    require(value is not None, '记录不存在或已撤回','not_found',404)
-    return value
-
-
-def fingerprint(d):
-    return digest(dump(d).encode())
 
 
 def check_time(t):
@@ -249,16 +214,34 @@ def intake(db,d):
         raw = text(d.get('text'),200000).encode()
     require(0<len(raw)<=5*1024*1024,'文件需在 5 MB 以内')
     sid = digest(raw)
+    if assets.media_type(name):
+        sid=fingerprint([sid,d.get('caption',''),bool(d.get('transcribe'))])
     source = db.get('source',sid)
     if source and not source.get('error'):
         return 200,dict(page_id=source['page_id'],duplicate=True,title=source['source_name'])
     pid = source['page_id'] if source else new('doc')
     source = dict(source_name=name,page_id=pid,raw=base64.b64encode(raw).decode(),updated_at=now(),source_id=sid)
+    media=assets.media_type(name)
+    if media:
+        db.sql.commit()
     try:
-        title,body,chunks = extract(name,raw)
+        if media:
+            title,body,chunks,info = assets.describe(name,raw,d)
+            source.update(info)
+        else:
+            title,body,chunks = extract(name,raw)
     except Exception as exc:
         msg = str(exc) if type(exc)==ValueError else '解析失败，请检查编码、格式及文件完整性'
-        db.put('source',sid,dict(source,error=msg))
+        source['error']=msg
+    if media:
+        db.sql.execute('BEGIN IMMEDIATE')
+        existing=db.get('source',sid)
+        if existing and not existing.get('error'):
+            return 200,dict(page_id=existing['page_id'],duplicate=True,title=existing['source_name'])
+    if 'error' in source:
+        if media:
+            source['retry']={k:d[k] for k in ('caption','space','transcribe') if k in d}
+        db.put('source',sid,source)
         db.audit('解析失败',pid,msg)
         return 422,dict(error='parse_failed',message=msg,page_id=pid)
     db.put('source',sid,source)
@@ -273,6 +256,9 @@ def intake(db,d):
     page = dict(page_id=pid,title=title,body=body,page_type='document',owner='知识管理组',status='draft',
                 version='0.1-draft',filters={},scope='演示空间',evidence_ids=eids,source_name=name,source_hash=sid,
                 updated_at=now(),production_eligible=False,links=links,revision=1)
+    if source.get('media'):
+        page.update(media=source['media'],page_type=source['media'])
+    page['space']=text(d.get('space','综合资料'),48)
     db.put('draft',pid,page)
     db.audit('导入资料',pid,name)
     return 201,page
@@ -315,6 +301,7 @@ def manage(db,method,path,d):
     draft = db.get('draft',pid)
     if act=='withdraw':
         exists(live)
+        assets.invalidate(db,pid)
         db.drop('live',pid)
         unlink(db,pid)
         db.audit('撤回',pid,note)
@@ -332,6 +319,15 @@ def manage(db,method,path,d):
     if act=='publish':
         require(draft['evidence_ids'] and all(db.get('ev',e) for e in draft['evidence_ids']),'请核实证据')
         require(all(db.get('obj',oid) for oid in draft['links']),'关联对象已撤回，请更新关联')
+        if live:
+            for oid in draft['links']:
+                linked=db.get('obj',oid)
+                owner=linked.get('source_page',oid)
+                require(owner!=pid and pid not in (db.get('live',owner) or {}).get('parents',{}),
+                        '请移除依赖本资料的专题或对象关联，再重新发布')
+        assets.validate_sources(db,draft)
+        if live:
+            assets.invalidate(db,pid)
         num = 1+sum(v['page_id']==pid for v in db.items('versions').values())
         draft.update(status='published',version=f'{num}.0.0',reviewer=db.actor)
         draft.pop('return_note',None)
@@ -347,14 +343,23 @@ def manage(db,method,path,d):
             obj = db.get('obj',oid)
             eid = next((e for e in draft['evidence_ids'] if any(w.lower() in db.get('ev',e)['excerpt'].lower() for w in (oid,obj['name']))),draft['evidence_ids'][0])
             db.relation(pid,'REFERENCES',oid,[eid])
+        assets.publish_entities(db,draft)
         db.audit('发布',pid,draft['version']+' '+note)
     else:
         if act=='return':
             draft.update(status='draft',return_note=note)
             db.audit('退回',pid,note)
         else:
+            old_body=draft['body']
             for field,limit in [('title',200),('body',200000),('owner',100)]:
                 draft[field]=text(d.get(field,draft[field]),limit)
+            draft['space']=text(d.get('space',draft.get('space','综合资料')),48)
+            if 'entities' in d:
+                draft['entities']=assets.accept_entities(db,draft,d['entities'])
+            if draft.get('media') and draft['body']!=old_body:
+                selected={(e['kind'],e['name']) for e in draft.get('entities',[])}
+                assets.revise_captions(db,draft,draft['body'])
+                draft['entities']=[e for e in assets.proposals(db,draft) if (e['kind'],e['name']) in selected]
             filters = d.get('filters',draft['filters'])
             require(isinstance(filters,dict) and set(filters)<=set(['factory_id','line_id','equipment_id','alarm_code']))
             draft['filters']={k:text(v,100) for k,v in filters.items() if v}
@@ -375,6 +380,7 @@ def save_ref(db,d):
     versions = {text(k):exists(db.get('obj',k))['version_id'] for k in obj}
     for eid in ev:
         page = exists(db.get('live',exists(db.get('ev',text(eid)))['page_id']))
+        require(eid in page['evidence_ids'],'依据已更新或尚未发布','not_found',404)
         versions[page['page_id']]=page['page_id']+'@'+page['version']
     ctx = d.get('context',{})
     require(isinstance(ctx,dict))
@@ -390,7 +396,13 @@ def route(db,m,path,d,q):
     post = m=='POST'
     if path.startswith('/admin/'):
         require(db.actor=='console','仅限本机知识管理员','not_authorized',403)
+        if path.startswith('/admin/studio/'):
+            return studio.manage(db,m,path.removeprefix('/admin/studio/'),d,save_ref)
+        if path.startswith('/admin/assets/'):
+            return assets.manage(db,m,path.removeprefix('/admin/assets/'),d)
         return manage(db,m,path,d)
+    if path=='/knowledge/search' and post:
+        return 200,studio.run(db,d,save_ref)
     if path=='/knowledge/query' and post:
         text(d.get('query'),1000)
         require(isinstance(d.get('context',{}),dict))
@@ -399,6 +411,7 @@ def route(db,m,path,d,q):
                        evidence_ids=[e['evidence_id'] for e in result['evidence']],version_id=result.get('version_id'),
                        context=d.get('context',{}),result_status=result['result_status']))
         result['query_reference_id']=ref['reference_id']
+        studio.log_standard(db,d,result)
         db.audit('知识检索',ref['reference_id'],result['result_status'])
         return 200,result
     if path=='/knowledge/pages' and get:
@@ -407,7 +420,8 @@ def route(db,m,path,d,q):
         return 200,exists(db.get('live',path.split('/')[-1]))
     if path.startswith('/knowledge/evidence/') and get:
         e = exists(db.get('ev',path.split('/')[-1]))
-        exists(db.get('live',e['page_id']))
+        p=exists(db.get('live',e['page_id']))
+        require(e['evidence_id'] in p['evidence_ids'],'依据已更新或尚未发布','not_found',404)
         return 200,e
     if path=='/ontology/objects' and get:
         return 200,dict(items=list(db.items('obj').values()),relations=list(db.items('rel').values()))
@@ -491,7 +505,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('X-Frame-Options','DENY')
-        self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
         self.send_header('X-Request-ID',self.rid)
         if cookie:
             self.send_header('Set-Cookie',f'kh={cookie}; HttpOnly; SameSite=Strict; Path=/')
@@ -510,7 +524,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.command=='GET':
             if p in ('/','/index.html','/KnowHub-MVP.html'):
                 return self.send(200,(ROOT/'KnowHub-MVP.html').read_bytes(),'text/html',self.server.session)
-            if p in ('/ui.js','/ui.css'):
+            if p in ('/ui.js','/ui.css','/studio.js','/studio.css'):
                 return self.send(200,(ROOT/'knowhub_mvp'/p[1:]).read_bytes(),'text/javascript' if p.endswith('js') else 'text/css')
             if p==API+'/health':
                 return self.send(200,dict(status='ok',mode='local-demo',product='KnowHub',production_eligible=False))
@@ -529,7 +543,7 @@ class Handler(BaseHTTPRequestHandler):
             require(db.actor!='anonymous','需要有效的应用身份','unauthorized',401)
             path = p[len(API):]
             if db.actor=='mes-demo':
-                require(self.command=='GET' and path.startswith(('/knowledge/','/ontology/','/agent-memory/')) or path=='/knowledge/query', '仅允许知识读取','not_authorized',403)
+                require(self.command=='GET' and path.startswith(('/knowledge/','/ontology/','/agent-memory/')) or path in ('/knowledge/query','/knowledge/search'), '仅允许知识读取','not_authorized',403)
             if db.actor=='monitoring-demo':
                 require(path=='/ingestion/alarms' or path.startswith('/alarms/'),'监控应用仅能访问告警','not_authorized',403)
             d = {}
