@@ -1,0 +1,1082 @@
+{
+  "scope": "sandbox",
+  "synthetic_context": true,
+  "production_eligible": false,
+  "calls": [
+    {
+      "label": "检索手册与候选原因",
+      "method": "POST",
+      "path": "/api/v1/knowledge/query",
+      "request": {
+        "query": "个别随机偏焊，极柱表面要检查什么？",
+        "context": {
+          "factory_id": "F-DEMO",
+          "line_id": "L-DEMO",
+          "equipment_id": "eq-demo-01",
+          "alarm_event_id": "alarm-demo-01",
+          "alarm_code": "WELD-DEMO",
+          "occurred_at": "2026-12-21T02:00:00Z"
+        },
+        "query_types": [
+          "procedure",
+          "root_cause",
+          "case"
+        ],
+        "include_graph": true
+      },
+      "http_status": 200,
+      "response": {
+        "result_status": "answered",
+        "answer": "抽检批次电芯来料极柱表面是否有脏污 / 氧化 / 划痕 / 毛刺（视觉拟合圆心偏离极柱实际中心）；确认寻址防呆无报警。",
+        "procedure_id": "NC-WT-02",
+        "version_id": "NC-WT-02@1.0.0",
+        "process_id": "flow-NC-WT-02",
+        "matched_step_id": "A1_02",
+        "candidate_causes": [
+          {
+            "id": "rc-A1_02",
+            "name": "极柱表面缺陷导致视觉圆心拟合偏移",
+            "confirmation_status": "candidate",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A1_02-reason"
+            ]
+          }
+        ],
+        "confirmed_causes": [],
+        "cases": [],
+        "case_status": "insufficient_evidence",
+        "relations": [
+          {
+            "source": "sym-A1",
+            "relation": "ASSOCIATED_WITH",
+            "target": "fm-A",
+            "source_evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A1"
+            ]
+          },
+          {
+            "source": "fm-A",
+            "relation": "MAY_HAVE_ROOT_CAUSE",
+            "target": "rc-A1_02",
+            "source_evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A1_02-reason"
+            ]
+          },
+          {
+            "source": "rc-A1_02",
+            "relation": "SUPPORTED_BY",
+            "target": "A1_02",
+            "source_evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A1_02-reason"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "ev-NC-WT-02@1.0.0-A1",
+            "source_id": "NC-WT-02@1.0.0",
+            "locator": "/lanes/0/phenomenon",
+            "excerpt": "随机 1~3 个焊点偏移，位置与偏移方向都无规律",
+            "content_hash": "sha256:92e21cc9575fbc3e582a3908a8d45601482167b0290f14471719f749e265efda"
+          },
+          {
+            "evidence_id": "ev-NC-WT-02@1.0.0-A1_02",
+            "source_id": "NC-WT-02@1.0.0",
+            "locator": "/nodes/A1_02/description",
+            "excerpt": "抽检批次电芯来料极柱表面是否有脏污 / 氧化 / 划痕 / 毛刺（视觉拟合圆心偏离极柱实际中心）；确认寻址防呆无报警。",
+            "content_hash": "sha256:33890f35436c882411702361840dd9de96aed81f7327bf484ec3d0e5a3947db8"
+          },
+          {
+            "evidence_id": "ev-NC-WT-02@1.0.0-A1_02-reason",
+            "source_id": "NC-WT-02@1.0.0",
+            "locator": "/nodes/A1_02/on_hit/reason",
+            "excerpt": "极柱表面缺陷导致视觉圆心拟合偏移",
+            "content_hash": "sha256:b0b7b0ec99c801693b86a4e4e7940d5004299455e9a7e90878800efda1cb2122"
+          }
+        ],
+        "suggested_actions": [],
+        "query_reference_id": "qr-demo-01"
+      }
+    },
+    {
+      "label": "读取查询引用",
+      "method": "GET",
+      "path": "/api/v1/agent-memory/query-references/qr-demo-01",
+      "request": null,
+      "http_status": 200,
+      "response": {
+        "reference_id": "qr-demo-01",
+        "result_status": "answered",
+        "version_id": "NC-WT-02@1.0.0",
+        "object_ids": [
+          "sym-A1",
+          "fm-A",
+          "rc-A1_02",
+          "A1_02"
+        ],
+        "evidence_ids": [
+          "ev-NC-WT-02@1.0.0-A1",
+          "ev-NC-WT-02@1.0.0-A1_02",
+          "ev-NC-WT-02@1.0.0-A1_02-reason"
+        ],
+        "context": {
+          "alarm_event_id": "alarm-demo-01",
+          "equipment_id": "eq-demo-01"
+        }
+      }
+    },
+    {
+      "label": "定位证据",
+      "method": "GET",
+      "path": "/api/v1/knowledge/evidence/ev-NC-WT-02@1.0.0-A1_02",
+      "request": null,
+      "http_status": 200,
+      "response": {
+        "evidence_id": "ev-NC-WT-02@1.0.0-A1_02",
+        "source_id": "NC-WT-02@1.0.0",
+        "locator": "/nodes/A1_02/description",
+        "excerpt": "抽检批次电芯来料极柱表面是否有脏污 / 氧化 / 划痕 / 毛刺（视觉拟合圆心偏离极柱实际中心）；确认寻址防呆无报警。",
+        "content_hash": "sha256:33890f35436c882411702361840dd9de96aed81f7327bf484ec3d0e5a3947db8"
+      }
+    },
+    {
+      "label": "读取版本化流程图",
+      "method": "GET",
+      "path": "/api/v1/process-definitions/flow-NC-WT-02/versions/NC-WT-02@1.0.0",
+      "request": null,
+      "http_status": 200,
+      "response": {
+        "process_id": "flow-NC-WT-02",
+        "version_id": "NC-WT-02@1.0.0",
+        "entry_step_id": "ENTRY",
+        "nodes": [
+          {
+            "step_id": "ESCALATE_ME",
+            "step_type": "escalate",
+            "title": "升级上报 ME：停止自行判断，转入人工处置",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-ESCALATE_ME"
+            ]
+          },
+          {
+            "step_id": "ENTRY",
+            "step_type": "entry",
+            "title": "NC-WT-02 偏焊",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-ENTRY"
+            ]
+          },
+          {
+            "step_id": "A1_GATE",
+            "step_type": "branch_gate",
+            "title": "A1 入口确认 · 个别随机偏焊",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A1_GATE"
+            ]
+          },
+          {
+            "step_id": "A1_02",
+            "step_type": "check_step",
+            "title": "A1 步骤 02",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A1_02"
+            ]
+          },
+          {
+            "step_id": "A1_03",
+            "step_type": "check_step",
+            "title": "A1 步骤 03",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A1_03"
+            ]
+          },
+          {
+            "step_id": "A1_04",
+            "step_type": "check_step",
+            "title": "A1 步骤 04",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A1_04"
+            ]
+          },
+          {
+            "step_id": "A1_05",
+            "step_type": "check_step",
+            "title": "A1 步骤 05",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A1_05"
+            ]
+          },
+          {
+            "step_id": "A2_GATE",
+            "step_type": "branch_gate",
+            "title": "A2 入口确认 · 同一焊点固定偏焊",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A2_GATE"
+            ]
+          },
+          {
+            "step_id": "A2_02",
+            "step_type": "check_step",
+            "title": "A2 步骤 02",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A2_02"
+            ]
+          },
+          {
+            "step_id": "A2_03",
+            "step_type": "check_step",
+            "title": "A2 步骤 03",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A2_03"
+            ]
+          },
+          {
+            "step_id": "A3_GATE",
+            "step_type": "branch_gate",
+            "title": "A3 入口确认 · 系统性同向偏",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A3_GATE"
+            ]
+          },
+          {
+            "step_id": "A3_02",
+            "step_type": "check_step",
+            "title": "A3 步骤 02",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A3_02"
+            ]
+          },
+          {
+            "step_id": "A3_03",
+            "step_type": "check_step",
+            "title": "A3 步骤 03",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A3_03"
+            ]
+          },
+          {
+            "step_id": "A3_04",
+            "step_type": "check_step",
+            "title": "A3 步骤 04",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A3_04"
+            ]
+          },
+          {
+            "step_id": "A3_05",
+            "step_type": "check_step",
+            "title": "A3 步骤 05",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-A3_05"
+            ]
+          },
+          {
+            "step_id": "SELECT_GROUP_A",
+            "step_type": "decision",
+            "title": "A 组支路选择 · 焊缝偏移",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-SELECT_GROUP_A"
+            ]
+          },
+          {
+            "step_id": "B1_01",
+            "step_type": "check_step",
+            "title": "B1 步骤 01",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-B1_01"
+            ]
+          },
+          {
+            "step_id": "B2_01",
+            "step_type": "check_step",
+            "title": "B2 步骤 01",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-B2_01"
+            ]
+          },
+          {
+            "step_id": "B3_01",
+            "step_type": "check_step",
+            "title": "B3 步骤 01",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-B3_01"
+            ]
+          },
+          {
+            "step_id": "SELECT_GROUP_B",
+            "step_type": "decision",
+            "title": "B 组支路选择 · 巴片偏移",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-SELECT_GROUP_B"
+            ]
+          },
+          {
+            "step_id": "DECISION_ROOT",
+            "step_type": "decision",
+            "title": "一级分流判定",
+            "evidence_ids": [
+              "ev-NC-WT-02@1.0.0-DECISION_ROOT"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "source": "ENTRY",
+            "target": "DECISION_ROOT",
+            "outcome": "pass",
+            "locator": "/nodes/ENTRY/on_pass"
+          },
+          {
+            "source": "A1_GATE",
+            "target": "A1_02",
+            "outcome": "pass",
+            "locator": "/nodes/A1_GATE/on_pass"
+          },
+          {
+            "source": "A1_GATE",
+            "target": "SELECT_GROUP_A",
+            "outcome": "miss",
+            "locator": "/nodes/A1_GATE/on_miss"
+          },
+          {
+            "source": "A1_02",
+            "target": "A1_03",
+            "outcome": "miss",
+            "locator": "/nodes/A1_02/on_miss"
+          },
+          {
+            "source": "A1_03",
+            "target": "A1_04",
+            "outcome": "miss",
+            "locator": "/nodes/A1_03/on_miss"
+          },
+          {
+            "source": "A1_04",
+            "target": "A1_05",
+            "outcome": "miss",
+            "locator": "/nodes/A1_04/on_miss"
+          },
+          {
+            "source": "A1_05",
+            "target": "ESCALATE_ME",
+            "outcome": "miss",
+            "locator": "/nodes/A1_05/on_miss"
+          },
+          {
+            "source": "A2_GATE",
+            "target": "A2_02",
+            "outcome": "pass",
+            "locator": "/nodes/A2_GATE/on_pass"
+          },
+          {
+            "source": "A2_GATE",
+            "target": "SELECT_GROUP_A",
+            "outcome": "miss",
+            "locator": "/nodes/A2_GATE/on_miss"
+          },
+          {
+            "source": "A2_02",
+            "target": "A2_03",
+            "outcome": "miss",
+            "locator": "/nodes/A2_02/on_miss"
+          },
+          {
+            "source": "A2_03",
+            "target": "ESCALATE_ME",
+            "outcome": "miss",
+            "locator": "/nodes/A2_03/on_miss"
+          },
+          {
+            "source": "A3_GATE",
+            "target": "A3_02",
+            "outcome": "pass",
+            "locator": "/nodes/A3_GATE/on_pass"
+          },
+          {
+            "source": "A3_GATE",
+            "target": "SELECT_GROUP_A",
+            "outcome": "miss",
+            "locator": "/nodes/A3_GATE/on_miss"
+          },
+          {
+            "source": "A3_02",
+            "target": "A3_03",
+            "outcome": "miss",
+            "locator": "/nodes/A3_02/on_miss"
+          },
+          {
+            "source": "A3_03",
+            "target": "A3_04",
+            "outcome": "miss",
+            "locator": "/nodes/A3_03/on_miss"
+          },
+          {
+            "source": "A3_04",
+            "target": "A3_05",
+            "outcome": "miss",
+            "locator": "/nodes/A3_04/on_miss"
+          },
+          {
+            "source": "A3_05",
+            "target": "ESCALATE_ME",
+            "outcome": "miss",
+            "locator": "/nodes/A3_05/on_miss"
+          },
+          {
+            "source": "SELECT_GROUP_A",
+            "target": "A1_GATE",
+            "outcome": "select",
+            "option_id": "opt_A1",
+            "label": "A1 · 个别随机偏焊",
+            "locator": "/nodes/SELECT_GROUP_A/options/0"
+          },
+          {
+            "source": "SELECT_GROUP_A",
+            "target": "A2_GATE",
+            "outcome": "select",
+            "option_id": "opt_A2",
+            "label": "A2 · 同一焊点固定偏焊",
+            "locator": "/nodes/SELECT_GROUP_A/options/1"
+          },
+          {
+            "source": "SELECT_GROUP_A",
+            "target": "A3_GATE",
+            "outcome": "select",
+            "option_id": "opt_A3",
+            "label": "A3 · 系统性同向偏",
+            "locator": "/nodes/SELECT_GROUP_A/options/2"
+          },
+          {
+            "source": "B1_01",
+            "target": "ESCALATE_ME",
+            "outcome": "miss",
+            "locator": "/nodes/B1_01/on_miss"
+          },
+          {
+            "source": "B2_01",
+            "target": "ESCALATE_ME",
+            "outcome": "miss",
+            "locator": "/nodes/B2_01/on_miss"
+          },
+          {
+            "source": "B3_01",
+            "target": "ESCALATE_ME",
+            "outcome": "miss",
+            "locator": "/nodes/B3_01/on_miss"
+          },
+          {
+            "source": "SELECT_GROUP_B",
+            "target": "B1_01",
+            "outcome": "select",
+            "option_id": "opt_B1",
+            "label": "B1 · 电芯堆叠物理错位",
+            "locator": "/nodes/SELECT_GROUP_B/options/0"
+          },
+          {
+            "source": "SELECT_GROUP_B",
+            "target": "B2_01",
+            "outcome": "select",
+            "option_id": "opt_B2",
+            "label": "B2 · CCS / 巴片放置偏移",
+            "locator": "/nodes/SELECT_GROUP_B/options/1"
+          },
+          {
+            "source": "SELECT_GROUP_B",
+            "target": "B3_01",
+            "outcome": "select",
+            "option_id": "opt_B3",
+            "label": "B3 · CCS / 巴片来料偏移",
+            "locator": "/nodes/SELECT_GROUP_B/options/2"
+          },
+          {
+            "source": "DECISION_ROOT",
+            "target": "SELECT_GROUP_A",
+            "outcome": "select",
+            "option_id": "opt_group_A",
+            "label": "A 组 · 焊缝偏移",
+            "locator": "/nodes/DECISION_ROOT/options/0"
+          },
+          {
+            "source": "DECISION_ROOT",
+            "target": "SELECT_GROUP_B",
+            "outcome": "select",
+            "option_id": "opt_group_B",
+            "label": "B 组 · 巴片偏移",
+            "locator": "/nodes/DECISION_ROOT/options/1"
+          }
+        ],
+        "hit_bindings": {
+          "A1_02": {
+            "candidate_id": "rc-A1_02",
+            "source_locator": "/nodes/A1_02/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "A1_03": {
+            "candidate_id": "rc-A1_03",
+            "source_locator": "/nodes/A1_03/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "A1_04": {
+            "candidate_id": "rc-A1_04",
+            "source_locator": "/nodes/A1_04/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "A1_05": {
+            "candidate_id": "rc-A1_05",
+            "source_locator": "/nodes/A1_05/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "A2_02": {
+            "candidate_id": "rc-A2_02",
+            "source_locator": "/nodes/A2_02/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "A2_03": {
+            "candidate_id": "rc-A2_03",
+            "source_locator": "/nodes/A2_03/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "A3_02": {
+            "candidate_id": "rc-A3_02",
+            "source_locator": "/nodes/A3_02/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "A3_03": {
+            "candidate_id": "rc-A3_03",
+            "source_locator": "/nodes/A3_03/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "A3_04": {
+            "candidate_id": "rc-A3_04",
+            "source_locator": "/nodes/A3_04/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "A3_05": {
+            "candidate_id": "rc-A3_05",
+            "source_locator": "/nodes/A3_05/on_hit",
+            "rule_id": "gap_rework"
+          },
+          "B1_01": {
+            "candidate_id": "rc-B1_01",
+            "source_locator": "/nodes/B1_01/on_hit",
+            "rule_id": null
+          },
+          "B2_01": {
+            "candidate_id": "rc-B2_01",
+            "source_locator": "/nodes/B2_01/on_hit",
+            "rule_id": null
+          },
+          "B3_01": {
+            "candidate_id": "rc-B3_01",
+            "source_locator": "/nodes/B3_01/on_hit",
+            "rule_id": null
+          }
+        }
+      }
+    },
+    {
+      "label": "创建实例",
+      "method": "POST",
+      "path": "/api/v1/process-instances",
+      "request": {
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "context": {
+          "factory_id": "F-DEMO",
+          "line_id": "L-DEMO",
+          "equipment_id": "eq-demo-01",
+          "alarm_event_id": "alarm-demo-01",
+          "alarm_code": "WELD-DEMO",
+          "occurred_at": "2026-12-21T02:00:00Z"
+        },
+        "idempotency_key": "demo-start"
+      },
+      "http_status": 201,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 1,
+        "current_step_id": "ENTRY",
+        "status": "in_progress",
+        "visited_path": [
+          "ENTRY"
+        ],
+        "updated_at": "2026-12-21T02:01:00Z",
+        "pending_rule_id": null
+      }
+    },
+    {
+      "label": "ENTRY",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/transition",
+      "request": {
+        "event_id": "evt-demo-1",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:01Z",
+        "expected_state_version": 1,
+        "idempotency_key": "demo-1",
+        "step_id": "ENTRY",
+        "payload": {
+          "outcome": "pass"
+        }
+      },
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 2,
+        "current_step_id": "DECISION_ROOT",
+        "status": "in_progress",
+        "visited_path": [
+          "ENTRY",
+          "DECISION_ROOT"
+        ],
+        "updated_at": "2026-12-21T02:01:01.500Z",
+        "pending_rule_id": null
+      }
+    },
+    {
+      "label": "DECISION_ROOT",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/transition",
+      "request": {
+        "event_id": "evt-demo-2",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:02Z",
+        "expected_state_version": 2,
+        "idempotency_key": "demo-2",
+        "step_id": "DECISION_ROOT",
+        "payload": {
+          "outcome": "select",
+          "option_id": "opt_group_A"
+        }
+      },
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 3,
+        "current_step_id": "SELECT_GROUP_A",
+        "status": "in_progress",
+        "visited_path": [
+          "ENTRY",
+          "DECISION_ROOT",
+          "SELECT_GROUP_A"
+        ],
+        "updated_at": "2026-12-21T02:01:02.500Z",
+        "pending_rule_id": null
+      }
+    },
+    {
+      "label": "SELECT_GROUP_A",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/transition",
+      "request": {
+        "event_id": "evt-demo-3",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:03Z",
+        "expected_state_version": 3,
+        "idempotency_key": "demo-3",
+        "step_id": "SELECT_GROUP_A",
+        "payload": {
+          "outcome": "select",
+          "option_id": "opt_A1"
+        }
+      },
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 4,
+        "current_step_id": "A1_GATE",
+        "status": "in_progress",
+        "visited_path": [
+          "ENTRY",
+          "DECISION_ROOT",
+          "SELECT_GROUP_A",
+          "A1_GATE"
+        ],
+        "updated_at": "2026-12-21T02:01:03.500Z",
+        "pending_rule_id": null
+      }
+    },
+    {
+      "label": "A1_GATE",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/transition",
+      "request": {
+        "event_id": "evt-demo-4",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:04Z",
+        "expected_state_version": 4,
+        "idempotency_key": "demo-4",
+        "step_id": "A1_GATE",
+        "payload": {
+          "outcome": "pass"
+        }
+      },
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 5,
+        "current_step_id": "A1_02",
+        "status": "in_progress",
+        "visited_path": [
+          "ENTRY",
+          "DECISION_ROOT",
+          "SELECT_GROUP_A",
+          "A1_GATE",
+          "A1_02"
+        ],
+        "updated_at": "2026-12-21T02:01:04.500Z",
+        "pending_rule_id": null
+      }
+    },
+    {
+      "label": "读取现场进度",
+      "method": "GET",
+      "path": "/api/v1/process-instances/pi-demo-01",
+      "request": null,
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 5,
+        "current_step_id": "A1_02",
+        "status": "in_progress",
+        "visited_path": [
+          "ENTRY",
+          "DECISION_ROOT",
+          "SELECT_GROUP_A",
+          "A1_GATE",
+          "A1_02"
+        ],
+        "updated_at": "2026-12-21T02:01:04.500Z",
+        "pending_rule_id": null
+      }
+    },
+    {
+      "label": "无效选项",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/transition",
+      "request": {
+        "event_id": "bad",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:05Z",
+        "expected_state_version": 5,
+        "idempotency_key": "bad",
+        "step_id": "A1_02",
+        "payload": {
+          "outcome": "select",
+          "option_id": "opt_B1"
+        }
+      },
+      "http_status": 422,
+      "response": {
+        "error": "invalid_transition"
+      }
+    },
+    {
+      "label": "不确定时原地等待",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/transition",
+      "request": {
+        "event_id": "evt-demo-5",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:05Z",
+        "expected_state_version": 5,
+        "idempotency_key": "demo-5",
+        "step_id": "A1_02",
+        "payload": {
+          "outcome": "uncertain"
+        }
+      },
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 6,
+        "current_step_id": "A1_02",
+        "status": "awaiting_input",
+        "visited_path": [
+          "ENTRY",
+          "DECISION_ROOT",
+          "SELECT_GROUP_A",
+          "A1_GATE",
+          "A1_02"
+        ],
+        "updated_at": "2026-12-21T02:01:05.500Z",
+        "pending_rule_id": null
+      }
+    },
+    {
+      "label": "接收现场观察",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/events",
+      "request": {
+        "event_id": "evt-demo-6",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:06Z",
+        "expected_state_version": 6,
+        "idempotency_key": "demo-6",
+        "step_id": "A1_02",
+        "payload": {
+          "outcome": "hit",
+          "observation_code": "surface_oxidation"
+        }
+      },
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 7,
+        "current_step_id": "A1_02",
+        "status": "awaiting_input",
+        "visited_path": [
+          "ENTRY",
+          "DECISION_ROOT",
+          "SELECT_GROUP_A",
+          "A1_GATE",
+          "A1_02"
+        ],
+        "updated_at": "2026-12-21T02:01:06.500Z",
+        "pending_rule_id": "gap_rework",
+        "candidate_cause_ids": [
+          "rc-A1_02"
+        ]
+      }
+    },
+    {
+      "label": "跨入口重试",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/transition",
+      "request": {
+        "event_id": "evt-demo-6",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:06Z",
+        "expected_state_version": 6,
+        "idempotency_key": "demo-6",
+        "step_id": "A1_02",
+        "payload": {
+          "outcome": "hit",
+          "observation_code": "surface_oxidation"
+        }
+      },
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 7,
+        "current_step_id": "A1_02",
+        "status": "awaiting_input",
+        "visited_path": [
+          "ENTRY",
+          "DECISION_ROOT",
+          "SELECT_GROUP_A",
+          "A1_GATE",
+          "A1_02"
+        ],
+        "updated_at": "2026-12-21T02:01:06.500Z",
+        "pending_rule_id": "gap_rework",
+        "candidate_cause_ids": [
+          "rc-A1_02"
+        ]
+      }
+    },
+    {
+      "label": "同键异文",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/events",
+      "request": {
+        "event_id": "evt-demo-6",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:06Z",
+        "expected_state_version": 6,
+        "idempotency_key": "demo-6",
+        "step_id": "A1_02",
+        "payload": {
+          "outcome": "miss"
+        }
+      },
+      "http_status": 409,
+      "response": {
+        "error": "idempotency_conflict"
+      }
+    },
+    {
+      "label": "迟到事件",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/events",
+      "request": {
+        "event_id": "late",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:05Z",
+        "expected_state_version": 5,
+        "idempotency_key": "late",
+        "step_id": "A1_02",
+        "payload": {
+          "outcome": "miss"
+        }
+      },
+      "http_status": 409,
+      "response": {
+        "error": "state_conflict",
+        "current_state_version": 7
+      }
+    },
+    {
+      "label": "边界重叠，等待复核",
+      "method": "POST",
+      "path": "/api/v1/process-instances/pi-demo-01/events",
+      "request": {
+        "event_id": "evt-demo-7",
+        "source_system": "troubleshoot-agent",
+        "event_time": "2026-12-21T02:01:07Z",
+        "expected_state_version": 7,
+        "idempotency_key": "demo-7",
+        "step_id": "A1_02",
+        "payload": {
+          "outcome": "measurement",
+          "gap_mm": "0.50",
+          "unit": "mm"
+        }
+      },
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "process_id": "flow-NC-WT-02",
+        "process_version": "NC-WT-02@1.0.0",
+        "state_version": 8,
+        "current_step_id": "A1_02",
+        "status": "awaiting_human_review",
+        "visited_path": [
+          "ENTRY",
+          "DECISION_ROOT",
+          "SELECT_GROUP_A",
+          "A1_GATE",
+          "A1_02"
+        ],
+        "updated_at": "2026-12-21T02:01:07.500Z",
+        "pending_rule_id": "gap_rework",
+        "candidate_cause_ids": [
+          "rc-A1_02"
+        ],
+        "blocked_reason": "rule_conflict",
+        "evidence_ids": [
+          "ev-NC-WT-02@1.0.0-gap_rework-0",
+          "ev-NC-WT-02@1.0.0-gap_rework-1"
+        ],
+        "suggested_actions": []
+      }
+    },
+    {
+      "label": "回看已接受的事件",
+      "method": "GET",
+      "path": "/api/v1/process-instances/pi-demo-01/timeline",
+      "request": null,
+      "http_status": 200,
+      "response": {
+        "instance_id": "pi-demo-01",
+        "events": [
+          {
+            "event_id": "evt-demo-1",
+            "source_system": "troubleshoot-agent",
+            "event_time": "2026-12-21T02:01:01Z",
+            "received_at": "2026-12-21T02:01:01.500Z",
+            "step_id": "ENTRY",
+            "outcome": "pass",
+            "current_step_id": "DECISION_ROOT",
+            "status": "in_progress",
+            "state_version": 2
+          },
+          {
+            "event_id": "evt-demo-2",
+            "source_system": "troubleshoot-agent",
+            "event_time": "2026-12-21T02:01:02Z",
+            "received_at": "2026-12-21T02:01:02.500Z",
+            "step_id": "DECISION_ROOT",
+            "outcome": "select",
+            "current_step_id": "SELECT_GROUP_A",
+            "status": "in_progress",
+            "state_version": 3
+          },
+          {
+            "event_id": "evt-demo-3",
+            "source_system": "troubleshoot-agent",
+            "event_time": "2026-12-21T02:01:03Z",
+            "received_at": "2026-12-21T02:01:03.500Z",
+            "step_id": "SELECT_GROUP_A",
+            "outcome": "select",
+            "current_step_id": "A1_GATE",
+            "status": "in_progress",
+            "state_version": 4
+          },
+          {
+            "event_id": "evt-demo-4",
+            "source_system": "troubleshoot-agent",
+            "event_time": "2026-12-21T02:01:04Z",
+            "received_at": "2026-12-21T02:01:04.500Z",
+            "step_id": "A1_GATE",
+            "outcome": "pass",
+            "current_step_id": "A1_02",
+            "status": "in_progress",
+            "state_version": 5
+          },
+          {
+            "event_id": "evt-demo-5",
+            "source_system": "troubleshoot-agent",
+            "event_time": "2026-12-21T02:01:05Z",
+            "received_at": "2026-12-21T02:01:05.500Z",
+            "step_id": "A1_02",
+            "outcome": "uncertain",
+            "current_step_id": "A1_02",
+            "status": "awaiting_input",
+            "state_version": 6
+          },
+          {
+            "event_id": "evt-demo-6",
+            "source_system": "troubleshoot-agent",
+            "event_time": "2026-12-21T02:01:06Z",
+            "received_at": "2026-12-21T02:01:06.500Z",
+            "step_id": "A1_02",
+            "outcome": "hit",
+            "current_step_id": "A1_02",
+            "status": "awaiting_input",
+            "state_version": 7
+          },
+          {
+            "event_id": "evt-demo-7",
+            "source_system": "troubleshoot-agent",
+            "event_time": "2026-12-21T02:01:07Z",
+            "received_at": "2026-12-21T02:01:07.500Z",
+            "step_id": "A1_02",
+            "outcome": "measurement",
+            "current_step_id": "A1_02",
+            "status": "awaiting_human_review",
+            "state_version": 8
+          }
+        ]
+      }
+    },
+    {
+      "label": "场景切换至撤权后，重新读取引用",
+      "method": "GET",
+      "path": "/api/v1/agent-memory/query-references/qr-demo-01",
+      "request": null,
+      "http_status": 403,
+      "response": {
+        "error": "not_authorized"
+      }
+    }
+  ]
+}

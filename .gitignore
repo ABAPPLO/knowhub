@@ -1,0 +1,14 @@
+# Local application state and development files
+knowhub_mvp/data/
+*.keys.json
+*.sqlite3*
+*.db
+.env
+.env.*
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+_troubleshoot_demo/
+*.zip
+/KnowHub*.png

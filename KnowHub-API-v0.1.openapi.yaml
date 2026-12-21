@@ -1,0 +1,639 @@
+openapi: 3.1.0
+info:
+  title: KnowHub Knowledge API
+  version: 0.1.0
+  description: |
+    评审稿。KnowHub 提供知识、Ontology、流程定义、流程实例状态和查询引用。
+    外部 Agent 负责对话编排，KnowHub 不执行 MES、QMS、设备控制或复产放行。
+servers:
+  - url: https://knowhub.example.internal/api/v1
+    description: 占位地址，尚未部署
+security:
+  - groupGateway: []
+paths:
+  /ingestion/alarms:
+    post:
+      operationId: ingestAlarmEvent
+      summary: 接收异常监控告警事件
+      description: |
+        只保存并去重告警事件，不自动创建排查流程实例，不调用业务系统。
+        外部 Agent 可按返回的 alarm_id 决定是否创建 ProcessInstance。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlarmIngest'
+      responses:
+        '202':
+          description: 告警已接收或重复告警已确认
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlarmReceipt'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: 告警字段不完整或时间格式错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /alarms/{alarm_id}:
+    get:
+      operationId: getAlarmEvent
+      summary: 读取已接收告警
+      parameters:
+        - name: alarm_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 当前调用方有权访问的告警
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlarmEvent'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 告警不存在或不可见
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /ontology/objects/{object_id}:
+    get:
+      operationId: getOntologyObject
+      summary: 读取授权范围内的知识对象
+      parameters:
+        - $ref: '#/components/parameters/ObjectId'
+      responses:
+        '200':
+          description: 对象详情及其知识状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OntologyObject'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 对象不存在或不可见
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /ontology/objects/{object_id}/neighbors:
+    get:
+      operationId: getOntologyNeighbors
+      summary: 读取对象的有证据关联关系
+      parameters:
+        - $ref: '#/components/parameters/ObjectId'
+        - name: depth
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2
+            default: 1
+        - name: relation_type
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 授权范围内的邻接对象和关系证据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OntologyNeighborResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 起始对象不存在或不可见
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /knowledge/query:
+    post:
+      operationId: queryKnowledge
+      summary: 检索带证据的知识
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeQuery'
+      responses:
+        '200':
+          description: 查询完成，结果可能是候选、证据不足或冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeQueryResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /knowledge/evidence/{evidence_id}:
+    get:
+      operationId: getEvidence
+      summary: 读取一条证据
+      parameters:
+        - $ref: '#/components/parameters/EvidenceId'
+      responses:
+        '200':
+          description: 授权后的证据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /process-definitions/{process_id}/versions/{version_id}:
+    get:
+      operationId: getProcessDefinition
+      summary: 读取流程定义和流程图
+      parameters:
+        - $ref: '#/components/parameters/ProcessId'
+        - $ref: '#/components/parameters/VersionId'
+      responses:
+        '200':
+          description: 流程定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessDefinition'
+  /process-instances:
+    post:
+      operationId: createProcessInstance
+      summary: 创建流程实例
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProcessInstance'
+      responses:
+        '201':
+          description: 实例已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessInstance'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /process-instances/{instance_id}:
+    get:
+      operationId: getProcessInstance
+      summary: 读取流程实例当前状态
+      parameters:
+        - $ref: '#/components/parameters/InstanceId'
+      responses:
+        '200':
+          description: 最后一次已接收的实例状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessInstance'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /process-instances/{instance_id}/transition:
+    post:
+      operationId: transitionProcessInstance
+      summary: 按当前节点和版本提交一次流程转移
+      parameters:
+        - $ref: '#/components/parameters/InstanceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessEvent'
+      responses:
+        '200':
+          description: 事件已接受或已返回同键原回执
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessInstance'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/InvalidTransition'
+  /process-instances/{instance_id}/events:
+    post:
+      operationId: appendProcessEvent
+      summary: 以事件入口写入流程状态
+      parameters:
+        - $ref: '#/components/parameters/InstanceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessEvent'
+      responses:
+        '200':
+          description: 事件已接受
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessInstance'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/InvalidTransition'
+  /process-instances/{instance_id}/timeline:
+    get:
+      operationId: getProcessTimeline
+      summary: 读取已接受的事件时间线
+      parameters:
+        - $ref: '#/components/parameters/InstanceId'
+      responses:
+        '200':
+          description: 事件时间线
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [instance_id, events]
+                properties:
+                  instance_id:
+                    type: string
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TimelineEvent'
+  /agent-memory/query-references:
+    post:
+      operationId: saveQueryReference
+      summary: 显式保存查询引用
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryReference'
+      responses:
+        '201':
+          description: 查询引用已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryReference'
+  /agent-memory/query-references/{reference_id}:
+    get:
+      operationId: getQueryReference
+      summary: 读取查询引用并重新鉴权
+      parameters:
+        - name: reference_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 查询引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryReference'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    groupGateway:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 通过集团 OAuth 2.0 / OIDC 网关验证应用身份，可选传递委托用户身份。两者授权取交集。
+  parameters:
+    EvidenceId:
+      name: evidence_id
+      in: path
+      required: true
+      schema:
+        type: string
+    ProcessId:
+      name: process_id
+      in: path
+      required: true
+      schema:
+        type: string
+    VersionId:
+      name: version_id
+      in: path
+      required: true
+      schema:
+        type: string
+    InstanceId:
+      name: instance_id
+      in: path
+      required: true
+      schema:
+        type: string
+    ObjectId:
+      name: object_id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: 缺少或无法验证身份
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: 当前身份无权看到对象或证据
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: 幂等冲突或实例状态版本冲突
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InvalidTransition:
+      description: 当前节点、结果或单位不满足流程定义
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    AlarmIngest:
+      type: object
+      required: [source_system, source_event_id, idempotency_key, event_time, alarm_code, equipment_id]
+      properties:
+        source_system:
+          type: string
+        source_event_id:
+          type: string
+        idempotency_key:
+          type: string
+        event_time:
+          type: string
+          format: date-time
+        alarm_code:
+          type: string
+        equipment_id:
+          type: string
+        factory_id:
+          type: string
+        line_id:
+          type: string
+        severity:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        source_revision:
+          type: string
+    AlarmReceipt:
+      type: object
+      required: [alarm_id, source_system, source_event_id, ingest_status, received_at]
+      properties:
+        alarm_id:
+          type: string
+        source_system:
+          type: string
+        source_event_id:
+          type: string
+        ingest_status:
+          type: string
+          enum: [accepted, duplicate]
+        received_at:
+          type: string
+          format: date-time
+    AlarmEvent:
+      allOf:
+        - $ref: '#/components/schemas/AlarmIngest'
+        - type: object
+          required: [alarm_id, received_at]
+          properties:
+            alarm_id:
+              type: string
+            received_at:
+              type: string
+              format: date-time
+    Context:
+      type: object
+      additionalProperties: true
+      properties:
+        factory_id: {type: string}
+        line_id: {type: string}
+        equipment_id: {type: string}
+        alarm_event_id: {type: string}
+        alarm_code: {type: string}
+        occurred_at: {type: string, format: date-time}
+    KnowledgeQuery:
+      type: object
+      required: [query, context, query_types]
+      properties:
+        query: {type: string, minLength: 1}
+        context: {$ref: '#/components/schemas/Context'}
+        query_types:
+          type: array
+          items: {type: string}
+        top_k: {type: integer, minimum: 1, maximum: 50, default: 8}
+        include_graph: {type: boolean, default: false}
+        include_evidence: {type: boolean, default: true}
+    KnowledgeQueryResult:
+      type: object
+      required: [result_status, evidence, query_reference_id]
+      properties:
+        result_status:
+          type: string
+          enum: [answered, candidates, insufficient_evidence, conflict, not_found]
+        answer: {type: string}
+        procedure_id: {type: string}
+        version_id: {type: string}
+        process_id: {type: string}
+        matched_step_id: {type: string}
+        candidate_causes:
+          type: array
+          items: {$ref: '#/components/schemas/NamedObject'}
+        confirmed_causes:
+          type: array
+          items: {$ref: '#/components/schemas/NamedObject'}
+        cases:
+          type: array
+          items: {type: object, additionalProperties: true}
+        relations:
+          type: array
+          items: {type: object, additionalProperties: true}
+        evidence:
+          type: array
+          items: {$ref: '#/components/schemas/Evidence'}
+        suggested_actions:
+          type: array
+          items: {type: object, additionalProperties: true}
+        query_reference_id: {type: string}
+    NamedObject:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        confirmation_status: {type: string}
+        evidence_ids:
+          type: array
+          items: {type: string}
+    Evidence:
+      type: object
+      required: [evidence_id, source_id, locator, content_hash]
+      properties:
+        evidence_id: {type: string}
+        source_id: {type: string}
+        locator: {type: string}
+        excerpt: {type: string}
+        content_hash: {type: string}
+        visibility_scope: {type: string}
+    OntologyObject:
+      type: object
+      required: [object_id, object_type, name, status]
+      properties:
+        object_id: {type: string}
+        object_type: {type: string}
+        name: {type: string}
+        aliases:
+          type: array
+          items: {type: string}
+        summary: {type: string}
+        attributes:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum: [candidate, confirmed, disputed, withdrawn]
+        scope:
+          type: object
+          additionalProperties: true
+        evidence_ids:
+          type: array
+          items: {type: string}
+        version_id: {type: string}
+    OntologyNeighborResult:
+      type: object
+      required: [object_id, neighbors]
+      properties:
+        object_id: {type: string}
+        neighbors:
+          type: array
+          items:
+            type: object
+            required: [relation_id, relation_type, object, review_status, evidence_ids]
+            properties:
+              relation_id: {type: string}
+              relation_type: {type: string}
+              object:
+                $ref: '#/components/schemas/OntologyObject'
+              direction:
+                type: string
+                enum: [outgoing, incoming]
+              review_status:
+                type: string
+                enum: [candidate, confirmed, disputed, withdrawn]
+              evidence_ids:
+                type: array
+                items: {type: string}
+    ProcessDefinition:
+      type: object
+      required: [process_id, version_id, entry_step_id, nodes, edges]
+      properties:
+        process_id: {type: string}
+        version_id: {type: string}
+        entry_step_id: {type: string}
+        nodes:
+          type: array
+          items: {type: object, additionalProperties: true}
+        edges:
+          type: array
+          items: {type: object, additionalProperties: true}
+        hit_bindings:
+          type: object
+          additionalProperties: true
+    CreateProcessInstance:
+      type: object
+      required: [process_id, process_version, context, idempotency_key]
+      properties:
+        process_id: {type: string}
+        process_version: {type: string}
+        context: {$ref: '#/components/schemas/Context'}
+        idempotency_key: {type: string}
+    ProcessEvent:
+      type: object
+      required: [event_id, source_system, event_time, expected_state_version, idempotency_key, step_id, payload]
+      properties:
+        event_id: {type: string}
+        source_system: {type: string}
+        event_time: {type: string, format: date-time}
+        expected_state_version: {type: integer, minimum: 1}
+        idempotency_key: {type: string}
+        step_id: {type: string}
+        payload:
+          type: object
+          required: [outcome]
+          properties:
+            outcome:
+              type: string
+              enum: [pass, select, miss, hit, uncertain, measurement]
+            option_id: {type: string}
+            observation_code: {type: string}
+            gap_mm: {type: string, pattern: '^[0-9]+(\.[0-9]+)?$'}
+            unit: {type: string, enum: [mm]}
+          additionalProperties: true
+    ProcessInstance:
+      type: object
+      required: [instance_id, process_id, process_version, state_version, current_step_id, status]
+      properties:
+        instance_id: {type: string}
+        process_id: {type: string}
+        process_version: {type: string}
+        state_version: {type: integer}
+        current_step_id: {type: string}
+        status: {type: string}
+        visited_path:
+          type: array
+          items: {type: string}
+        pending_rule_id: {type: string, nullable: true}
+        updated_at: {type: string, format: date-time}
+    TimelineEvent:
+      allOf:
+        - $ref: '#/components/schemas/ProcessEvent'
+        - type: object
+          properties:
+            received_at: {type: string, format: date-time}
+            state_version: {type: integer}
+            current_step_id: {type: string}
+            status: {type: string}
+    QueryReference:
+      type: object
+      required: [reference_id, result_status, object_ids, evidence_ids]
+      properties:
+        reference_id: {type: string}
+        result_status: {type: string}
+        version_id: {type: string}
+        context: {$ref: '#/components/schemas/Context'}
+        object_ids:
+          type: array
+          items: {type: string}
+        evidence_ids:
+          type: array
+          items: {type: string}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+        message: {type: string}
+        current_state_version: {type: integer}

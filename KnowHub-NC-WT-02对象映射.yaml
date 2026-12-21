@@ -1,0 +1,1345 @@
+release:
+  schema_version: '0.1'
+  visibility_scope: sandbox
+  publication_status: draft
+  review_status: pending
+  valid_time: null
+  production_eligible: false
+provenance:
+  source: _troubleshoot_demo/troubleshoot-agent/sop_catalog/NC-WT-02/sop.yaml
+  source_hash: sha256:84ffe4fb2b6a8943137d79b5112aad390b60f9972092c4a34dd0e8b091c410ae
+  source_status: active
+  source_note: 内容依据飞书画板「偏焊流程拆解」（文档《焊接工序异常排查与返修流程图》）整理，流程细节以画板原稿为准。
+  pending_items:
+  - 什么情况必须升级上报、报给哪个具体岗位或人员。
+  - 停产后复产由谁确认放行、走什么流程——放行建议保留人工确认，不交给 AI。
+Procedure:
+  procedure_id: NC-WT-02
+  title: 偏焊异常排查与返修流程
+  process: 动力电池模组 / Busbar 激光焊接
+  department: PRD
+  triggers:
+  - NC-WT-02
+  - 偏焊
+  - 偏焊异常 排查与返修流程
+  - 焊缝偏移
+  - 巴片偏移
+  - 个别随机偏焊
+  - 同一焊点固定偏焊
+  - 系统性同向偏
+  - 电芯堆叠物理错位
+  - CCS / 巴片放置偏移
+  - CCS / 巴片来料偏移
+  - 焊偏
+  - 激光偏焊
+  - 焊到台阶上
+  - Busbar偏焊
+  - 极柱偏焊
+ProcedureVersion:
+  version_id: NC-WT-02@1.0.0
+  procedure_id: NC-WT-02
+  version: 1.0.0
+  publication_status: draft
+ProcessDefinition:
+  process_id: flow-NC-WT-02
+  version_id: NC-WT-02@1.0.0
+  entry_step_id: ENTRY
+  escalate_step_id: ESCALATE_ME
+  media_id: overview
+MediaAsset:
+  media_id: overview
+  uri: _troubleshoot_demo/troubleshoot-agent/sop_catalog/NC-WT-02/assets/pianhan_overview.jpg
+  content_hash: sha256:6f427ea41b909710db38dce9cfa7ab60f8b5b0acfd83d59c779914558abe6e4f
+FaultMode:
+- id: fm-A
+  name: 焊缝偏移
+  lane_ids:
+  - A1
+  - A2
+  - A3
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A
+- id: fm-B
+  name: 巴片偏移
+  lane_ids:
+  - B1
+  - B2
+  - B3
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B
+Symptom:
+- id: sym-A1
+  name: 个别随机偏焊
+  description: 随机 1~3 个焊点偏移，位置与偏移方向都无规律
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1
+- id: sym-A2
+  name: 同一焊点固定偏焊
+  description: 产出的连续 3 个产品都是固定位置的 1~3 个焊点偏移
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2
+- id: sym-A3
+  name: 系统性同向偏
+  description: 连续 3 个以上焊点朝同一方向偏移
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3
+- id: sym-B1
+  name: 电芯堆叠物理错位
+  description: 模组电芯堆叠错位（如上下错位 / 高低错位），巴片与极柱随之错位
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B1
+- id: sym-B2
+  name: CCS / 巴片放置偏移
+  description: CCS / 巴片放置错位偏移，如整体放置偏移导致边缘翘起、不能完全贴合电芯
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B2
+- id: sym-B3
+  name: CCS / 巴片来料偏移
+  description: CCS 来料巴片本身偏移（画板标注：较少，暂无示例）
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B3
+ProcedureBranch:
+- id: A1
+  group_id: A
+  name: 个别随机偏焊
+  phenomenon: 随机 1~3 个焊点偏移，位置与偏移方向都无规律
+  department: PRD
+  entry_node_id: A1_GATE
+  step_count: 4
+- id: A2
+  group_id: A
+  name: 同一焊点固定偏焊
+  phenomenon: 产出的连续 3 个产品都是固定位置的 1~3 个焊点偏移
+  department: PRD
+  entry_node_id: A2_GATE
+  step_count: 2
+- id: A3
+  group_id: A
+  name: 系统性同向偏
+  phenomenon: 连续 3 个以上焊点朝同一方向偏移
+  department: PRD
+  entry_node_id: A3_GATE
+  step_count: 4
+- id: B1
+  group_id: B
+  name: 电芯堆叠物理错位
+  phenomenon: 模组电芯堆叠错位（如上下错位 / 高低错位），巴片与极柱随之错位
+  department: PRD
+  entry_node_id: B1_01
+  step_count: 1
+- id: B2
+  group_id: B
+  name: CCS / 巴片放置偏移
+  phenomenon: CCS / 巴片放置错位偏移，如整体放置偏移导致边缘翘起、不能完全贴合电芯
+  department: PRD
+  entry_node_id: B2_01
+  step_count: 1
+- id: B3
+  group_id: B
+  name: CCS / 巴片来料偏移
+  phenomenon: CCS 来料巴片本身偏移（画板标注：较少，暂无示例）
+  department: PRD
+  entry_node_id: B3_01
+  step_count: 1
+ProcessStep:
+- code: ME
+  title: 升级上报 ME：停止自行判断，转入人工处置
+  description: 当相关排查支路均未命中时，停止自行处置，保留现场证据并升级给设备/工艺工程师。
+  department: ME
+  escalation_checklist:
+  - 保留不良样品、报警与参数记录
+  - 隔离机台 / 批次
+  - 上报设备 / 工艺工程师
+  - 未经确认不得复产
+  requires_human_signoff: true
+  signoff_note: 停产后复产放行必须由人工（ME/工艺/质量负责人）确认签字，禁止由 AI 自动放行。
+  step_id: ESCALATE_ME
+  step_type: escalate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-ESCALATE_ME
+- code: START
+  title: NC-WT-02 偏焊
+  description: 从偏焊表现出发，按 A 焊缝偏移、B 巴片偏移两大类分为六条支路。每条支路逐级排查，命中即进入原因判定与返修；六条支路全部未命中，升级上报 ME。
+  department: PRD
+  step_id: ENTRY
+  step_type: entry
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-ENTRY
+- code: A1-01
+  title: A1 入口确认 · 个别随机偏焊
+  description: 检查异常表现是否是个别随机偏焊（典型表现：随机 1~3 个焊点偏移，位置与偏移方向都无规律）
+  department: PRD
+  group_id: A
+  lane_id: A1
+  step_id: A1_GATE
+  step_type: branch_gate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_GATE
+- code: A1-02
+  title: A1 步骤 02
+  description: 抽检批次电芯来料极柱表面是否有脏污 / 氧化 / 划痕 / 毛刺（视觉拟合圆心偏离极柱实际中心）；确认寻址防呆无报警。
+  department: PRD
+  group_id: A
+  lane_id: A1
+  check_methods:
+  - 人工目视
+  step_id: A1_02
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_02
+  on_hit:
+    candidate_id: rc-A1_02
+    source_locator: /nodes/A1_02/on_hit
+    rule_id: gap_rework
+- code: A1-03
+  title: A1 步骤 03
+  description: 挑出异常电芯做极柱寻址验证，确认是否寻址圆心相对极柱实际中心存在偏差。
+  department: PRD
+  group_id: A
+  lane_id: A1
+  check_methods:
+  - 人工目视
+  - 寻址数据核对
+  step_id: A1_03
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_03
+  on_hit:
+    candidate_id: rc-A1_03
+    source_locator: /nodes/A1_03/on_hit
+    rule_id: gap_rework
+- code: A1-04
+  title: A1 步骤 04
+  description: 检查极柱寻址防呆是否应报警而未卡出、灵敏度是否异常。
+  department: PRD
+  group_id: A
+  lane_id: A1
+  check_methods:
+  - 人工目视
+  - 防呆机构检查
+  step_id: A1_04
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_04
+  on_hit:
+    candidate_id: rc-A1_04
+    source_locator: /nodes/A1_04/on_hit
+    rule_id: gap_rework
+- code: A1-05
+  title: A1 步骤 05
+  description: 焊缝相对极柱中心偏移时，检查极柱寻址及单点纠偏数据，看是否工件位置正常而视觉寻址 / 纠偏基准错位。
+  department: PRD
+  group_id: A
+  lane_id: A1
+  check_methods:
+  - 寻址数据核对
+  - 单点纠偏数据
+  step_id: A1_05
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_05
+  on_hit:
+    candidate_id: rc-A1_05
+    source_locator: /nodes/A1_05/on_hit
+    rule_id: gap_rework
+- code: A2-01
+  title: A2 入口确认 · 同一焊点固定偏焊
+  description: 检查异常表现是否是同一焊点固定偏焊（典型表现：产出的连续 3 个产品都是固定位置的 1~3 个焊点偏移）
+  department: PRD
+  group_id: A
+  lane_id: A2
+  step_id: A2_GATE
+  step_type: branch_gate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_GATE
+- code: A2-02
+  title: A2 步骤 02
+  description: 首件工装小功率焊接，振镜对角打标对比，检查该视场角落是否存在畸变。
+  department: PRD
+  group_id: A
+  lane_id: A2
+  check_methods:
+  - 人工目视
+  - EAM 维修记录 · 接口
+  - QMS 变化点 · 接口
+  note: 记录范围：HZMP1BBHJ00001 Busbar 焊接 & 焊后检测——从异常发生往前推 48 小时内的维修记录。
+  step_id: A2_02
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_02
+  on_hit:
+    candidate_id: rc-A2_02
+    source_locator: /nodes/A2_02/on_hit
+    rule_id: gap_rework
+- code: A2-03
+  title: A2 步骤 03
+  description: 打标正常时，核对该段程序轨迹示教坐标，看是否该段轨迹坐标相对极柱写偏。
+  department: PRD
+  group_id: A
+  lane_id: A2
+  check_methods:
+  - 人工目视
+  - 轨迹坐标核对
+  step_id: A2_03
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_03
+  on_hit:
+    candidate_id: rc-A2_03
+    source_locator: /nodes/A2_03/on_hit
+    rule_id: gap_rework
+- code: A3-01
+  title: A3 入口确认 · 系统性同向偏
+  description: 检查异常表现是否是系统性同向偏移（典型表现：连续 3 个以上焊点朝同一方向偏移）
+  department: PRD
+  group_id: A
+  lane_id: A3
+  step_id: A3_GATE
+  step_type: branch_gate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_GATE
+- code: A3-02
+  title: A3 步骤 02
+  description: 检查治具 / 托盘定位基准（定位销、定位面）是否偏移或磨损。
+  department: PRD
+  group_id: A
+  lane_id: A3
+  check_methods:
+  - 人工目视
+  - 定位基准复核
+  step_id: A3_02
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_02
+  on_hit:
+    candidate_id: rc-A3_02
+    source_locator: /nodes/A3_02/on_hit
+    rule_id: gap_rework
+- code: A3-03
+  title: A3 步骤 03
+  description: 检查相机 / 光源支架有无松动。
+  department: PRD
+  group_id: A
+  lane_id: A3
+  check_methods:
+  - 人工目视
+  note: 画板附图：相机光源支架位置图（原画板内嵌，未随本页导出）。
+  step_id: A3_03
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_03
+  on_hit:
+    candidate_id: rc-A3_03
+    source_locator: /nodes/A3_03/on_hit
+    rule_id: gap_rework
+- code: A3-04
+  title: A3 步骤 04
+  description: 标准首件工装验证相机—机器人标定精度，检查是否整体同向漂移。
+  department: PRD
+  group_id: A
+  lane_id: A3
+  check_methods:
+  - 首件工装验证
+  - 标定精度复测
+  step_id: A3_04
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_04
+  on_hit:
+    candidate_id: rc-A3_04
+    source_locator: /nodes/A3_04/on_hit
+    rule_id: gap_rework
+- code: A3-05
+  title: A3 步骤 05
+  description: 核对当前程序版本是否与产品 / BOM 不一致。
+  department: PRD
+  group_id: A
+  lane_id: A3
+  check_methods:
+  - 程序版本核对
+  - BOM 比对
+  step_id: A3_05
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_05
+  on_hit:
+    candidate_id: rc-A3_05
+    source_locator: /nodes/A3_05/on_hit
+    rule_id: gap_rework
+- code: A-SPLIT
+  title: A 组支路选择 · 焊缝偏移
+  description: 工件对位正常、极柱孔完整露出，焊接落点偏。请根据现场异常表现选择最吻合的排查支路：
+  department: PRD
+  group_id: A
+  step_id: SELECT_GROUP_A
+  step_type: decision
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-SELECT_GROUP_A
+- code: B1-01
+  title: B1 步骤 01
+  description: 检查模组是否存在电芯堆叠错位。
+  department: PRD
+  group_id: B
+  lane_id: B1
+  check_methods:
+  - 人工目视
+  - 堆叠状态检查
+  note: 示例：电芯摆放上下错位 / 高低错位。
+  step_id: B1_01
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B1_01
+  on_hit:
+    candidate_id: rc-B1_01
+    source_locator: /nodes/B1_01/on_hit
+    rule_id: null
+- code: B2-01
+  title: B2 步骤 01
+  description: 检查 CCS / 巴片放置是否错位偏移。
+  department: PRD
+  group_id: B
+  lane_id: B2
+  check_methods:
+  - 人工目视
+  - 放置状态检查
+  note: 示例：CCS 整体放置偏移，导致边缘翘起，不能完全贴合电芯。
+  step_id: B2_01
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B2_01
+  on_hit:
+    candidate_id: rc-B2_01
+    source_locator: /nodes/B2_01/on_hit
+    rule_id: null
+- code: B3-01
+  title: B3 步骤 01
+  description: 检查 CCS 来料巴片是否偏移。
+  department: PRD
+  group_id: B
+  lane_id: B3
+  check_methods:
+  - 人工目视
+  - 来料检查
+  note: 画板标注：该类占比较少，暂无案例示例；支路标签在画板中写作 B2，按分流逻辑归为 B3。
+  step_id: B3_01
+  step_type: check_step
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B3_01
+  on_hit:
+    candidate_id: rc-B3_01
+    source_locator: /nodes/B3_01/on_hit
+    rule_id: null
+- code: B-SPLIT
+  title: B 组支路选择 · 巴片偏移
+  description: 巴片与极柱的相对位置发生错动，按单步排查。请根据现场异常表现选择最吻合的排查支路：
+  department: PRD
+  group_id: B
+  step_id: SELECT_GROUP_B
+  step_type: decision
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-SELECT_GROUP_B
+- code: SPLIT
+  title: 一级分流判定
+  description: 工件对位是否正常、极柱孔是否完整露出，而焊接落点偏？
+  department: PRD
+  step_id: DECISION_ROOT
+  step_type: decision
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-DECISION_ROOT
+TRANSITIONS_TO:
+- source: ENTRY
+  target: DECISION_ROOT
+  outcome: pass
+  locator: /nodes/ENTRY/on_pass
+- source: A1_GATE
+  target: A1_02
+  outcome: pass
+  locator: /nodes/A1_GATE/on_pass
+- source: A1_GATE
+  target: SELECT_GROUP_A
+  outcome: miss
+  locator: /nodes/A1_GATE/on_miss
+- source: A1_02
+  target: A1_03
+  outcome: miss
+  locator: /nodes/A1_02/on_miss
+- source: A1_03
+  target: A1_04
+  outcome: miss
+  locator: /nodes/A1_03/on_miss
+- source: A1_04
+  target: A1_05
+  outcome: miss
+  locator: /nodes/A1_04/on_miss
+- source: A1_05
+  target: ESCALATE_ME
+  outcome: miss
+  locator: /nodes/A1_05/on_miss
+- source: A2_GATE
+  target: A2_02
+  outcome: pass
+  locator: /nodes/A2_GATE/on_pass
+- source: A2_GATE
+  target: SELECT_GROUP_A
+  outcome: miss
+  locator: /nodes/A2_GATE/on_miss
+- source: A2_02
+  target: A2_03
+  outcome: miss
+  locator: /nodes/A2_02/on_miss
+- source: A2_03
+  target: ESCALATE_ME
+  outcome: miss
+  locator: /nodes/A2_03/on_miss
+- source: A3_GATE
+  target: A3_02
+  outcome: pass
+  locator: /nodes/A3_GATE/on_pass
+- source: A3_GATE
+  target: SELECT_GROUP_A
+  outcome: miss
+  locator: /nodes/A3_GATE/on_miss
+- source: A3_02
+  target: A3_03
+  outcome: miss
+  locator: /nodes/A3_02/on_miss
+- source: A3_03
+  target: A3_04
+  outcome: miss
+  locator: /nodes/A3_03/on_miss
+- source: A3_04
+  target: A3_05
+  outcome: miss
+  locator: /nodes/A3_04/on_miss
+- source: A3_05
+  target: ESCALATE_ME
+  outcome: miss
+  locator: /nodes/A3_05/on_miss
+- source: SELECT_GROUP_A
+  target: A1_GATE
+  outcome: select
+  option_id: opt_A1
+  label: A1 · 个别随机偏焊
+  locator: /nodes/SELECT_GROUP_A/options/0
+- source: SELECT_GROUP_A
+  target: A2_GATE
+  outcome: select
+  option_id: opt_A2
+  label: A2 · 同一焊点固定偏焊
+  locator: /nodes/SELECT_GROUP_A/options/1
+- source: SELECT_GROUP_A
+  target: A3_GATE
+  outcome: select
+  option_id: opt_A3
+  label: A3 · 系统性同向偏
+  locator: /nodes/SELECT_GROUP_A/options/2
+- source: B1_01
+  target: ESCALATE_ME
+  outcome: miss
+  locator: /nodes/B1_01/on_miss
+- source: B2_01
+  target: ESCALATE_ME
+  outcome: miss
+  locator: /nodes/B2_01/on_miss
+- source: B3_01
+  target: ESCALATE_ME
+  outcome: miss
+  locator: /nodes/B3_01/on_miss
+- source: SELECT_GROUP_B
+  target: B1_01
+  outcome: select
+  option_id: opt_B1
+  label: B1 · 电芯堆叠物理错位
+  locator: /nodes/SELECT_GROUP_B/options/0
+- source: SELECT_GROUP_B
+  target: B2_01
+  outcome: select
+  option_id: opt_B2
+  label: B2 · CCS / 巴片放置偏移
+  locator: /nodes/SELECT_GROUP_B/options/1
+- source: SELECT_GROUP_B
+  target: B3_01
+  outcome: select
+  option_id: opt_B3
+  label: B3 · CCS / 巴片来料偏移
+  locator: /nodes/SELECT_GROUP_B/options/2
+- source: DECISION_ROOT
+  target: SELECT_GROUP_A
+  outcome: select
+  option_id: opt_group_A
+  label: A 组 · 焊缝偏移
+  locator: /nodes/DECISION_ROOT/options/0
+- source: DECISION_ROOT
+  target: SELECT_GROUP_B
+  outcome: select
+  option_id: opt_group_B
+  label: B 组 · 巴片偏移
+  locator: /nodes/DECISION_ROOT/options/1
+RootCause:
+- id: rc-A1_02
+  name: 极柱表面缺陷导致视觉圆心拟合偏移
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_02-reason
+- id: rc-A1_03
+  name: 视觉模板 / 寻址基准偏差
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_03-reason
+- id: rc-A1_04
+  name: 寻址防呆机构 / 灵敏度异常
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_04-reason
+- id: rc-A1_05
+  name: 视觉错位
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_05-reason
+- id: rc-A2_02
+  name: 振镜 / 扫描头在该视场角落存在畸变
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_02-reason
+- id: rc-A2_03
+  name: 程序该段轨迹坐标示教偏差
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_03-reason
+- id: rc-A3_02
+  name: 模组托盘 / 治具定位基准整体偏移
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_02-reason
+- id: rc-A3_03
+  name: 相机 / 光源松动导致取景偏移
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_03-reason
+- id: rc-A3_04
+  name: 相机—机器人手眼标定整体漂移
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_04-reason
+- id: rc-A3_05
+  name: 调错程序版本 / 调用旧轨迹
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_05-reason
+- id: rc-B1_01
+  name: 堆叠错位导致巴片与极柱错位
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B1_01-reason
+- id: rc-B2_01
+  name: CCS / 巴片放置偏移，焊缝按极柱寻址抓拍极柱中心焊接
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B2_01-reason
+- id: rc-B3_01
+  name: CCS / 巴片来料偏移，焊缝按极柱寻址抓拍极柱中心焊接
+  confirmation_status: candidate
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-B3_01-reason
+DecisionRule:
+- rule_id: gap_rework
+  rule_version: NC-WT-02@1.0.0
+  name: 焊缝与巴片台阶间隙返工判定
+  input_key: gap_mm
+  unit: mm
+  source_branches:
+  - operator: <=
+    threshold: 0.5
+    label: ≤ 0.5 mm
+    action: 重新焊接
+    detail: 轨迹与台阶间隙合格，按原轨迹补焊
+    severity: ok
+    allow_direct_rework: true
+  - operator: '>='
+    threshold: 0.5
+    label: ≥ 0.5 mm
+    action: 铣掉巴片，重新堆叠后焊接
+    detail: 焊缝已落到台阶上，须退件处理，不可直接补焊
+    severity: danger
+    allow_direct_rework: false
+  evidence_ids:
+  - ev-NC-WT-02@1.0.0-gap_rework-0
+  - ev-NC-WT-02@1.0.0-gap_rework-1
+  review_status: conflict
+  execution_mode: description_only
+ActionDescriptor:
+- action_type: query_eam_maintenance
+  label: EAM 维修记录查询
+  target_system: EAM
+  step_id: A2_02
+  execution_mode: description_only
+  source_locator: /nodes/A2_02/auto_tools/0
+  input_schema:
+    equipment_id: string
+    occurred_at: timestamp
+    lookback_hours: integer
+  source_lookback_hours: 48
+  preconditions:
+  - verify_equipment_scope
+  required_permissions:
+  - external_read
+  evidence_requirements:
+  - alarm_event
+  audit_policy: reference_only
+- action_type: query_qms_changes
+  label: QMS 变化点查询
+  target_system: QMS
+  step_id: A2_02
+  execution_mode: description_only
+  source_locator: /nodes/A2_02/auto_tools/1
+  input_schema:
+    equipment_id: string
+    occurred_at: timestamp
+    lookback_hours: integer
+  source_lookback_hours: 48
+  preconditions:
+  - verify_equipment_scope
+  required_permissions:
+  - external_read
+  evidence_requirements:
+  - alarm_event
+  audit_policy: reference_only
+relations:
+- source: NC-WT-02
+  relation: HAS_VERSION
+  target: NC-WT-02@1.0.0
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-summary
+- source: NC-WT-02@1.0.0
+  relation: DEFINES
+  target: flow-NC-WT-02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-summary
+- source: sym-A1
+  relation: ASSOCIATED_WITH
+  target: fm-A
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1
+- source: sym-A2
+  relation: ASSOCIATED_WITH
+  target: fm-A
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2
+- source: sym-A3
+  relation: ASSOCIATED_WITH
+  target: fm-A
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3
+- source: sym-B1
+  relation: ASSOCIATED_WITH
+  target: fm-B
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B1
+- source: sym-B2
+  relation: ASSOCIATED_WITH
+  target: fm-B
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B2
+- source: sym-B3
+  relation: ASSOCIATED_WITH
+  target: fm-B
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B3
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: ESCALATE_ME
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-ESCALATE_ME
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: ENTRY
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-ENTRY
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A1_GATE
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_GATE
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A1_02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_02
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A1_02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_02-reason
+- source: rc-A1_02
+  relation: SUPPORTED_BY
+  target: A1_02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_02-reason
+- source: A1_02
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_02-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A1_03
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_03
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A1_03
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_03-reason
+- source: rc-A1_03
+  relation: SUPPORTED_BY
+  target: A1_03
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_03-reason
+- source: A1_03
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_03-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A1_04
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_04
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A1_04
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_04-reason
+- source: rc-A1_04
+  relation: SUPPORTED_BY
+  target: A1_04
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_04-reason
+- source: A1_04
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_04-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A1_05
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_05
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A1_05
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_05-reason
+- source: rc-A1_05
+  relation: SUPPORTED_BY
+  target: A1_05
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_05-reason
+- source: A1_05
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A1_05-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A2_GATE
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_GATE
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A2_02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_02
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A2_02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_02-reason
+- source: rc-A2_02
+  relation: SUPPORTED_BY
+  target: A2_02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_02-reason
+- source: A2_02
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_02-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A2_03
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_03
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A2_03
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_03-reason
+- source: rc-A2_03
+  relation: SUPPORTED_BY
+  target: A2_03
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_03-reason
+- source: A2_03
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A2_03-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A3_GATE
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_GATE
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A3_02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_02
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A3_02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_02-reason
+- source: rc-A3_02
+  relation: SUPPORTED_BY
+  target: A3_02
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_02-reason
+- source: A3_02
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_02-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A3_03
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_03
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A3_03
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_03-reason
+- source: rc-A3_03
+  relation: SUPPORTED_BY
+  target: A3_03
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_03-reason
+- source: A3_03
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_03-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A3_04
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_04
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A3_04
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_04-reason
+- source: rc-A3_04
+  relation: SUPPORTED_BY
+  target: A3_04
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_04-reason
+- source: A3_04
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_04-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: A3_05
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_05
+- source: fm-A
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-A3_05
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_05-reason
+- source: rc-A3_05
+  relation: SUPPORTED_BY
+  target: A3_05
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_05-reason
+- source: A3_05
+  relation: USES_RULE
+  target: gap_rework
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-A3_05-rule
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: SELECT_GROUP_A
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-SELECT_GROUP_A
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: B1_01
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B1_01
+- source: fm-B
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-B1_01
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B1_01-reason
+- source: rc-B1_01
+  relation: SUPPORTED_BY
+  target: B1_01
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B1_01-reason
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: B2_01
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B2_01
+- source: fm-B
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-B2_01
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B2_01-reason
+- source: rc-B2_01
+  relation: SUPPORTED_BY
+  target: B2_01
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B2_01-reason
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: B3_01
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B3_01
+- source: fm-B
+  relation: MAY_HAVE_ROOT_CAUSE
+  target: rc-B3_01
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B3_01-reason
+- source: rc-B3_01
+  relation: SUPPORTED_BY
+  target: B3_01
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-B3_01-reason
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: SELECT_GROUP_B
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-SELECT_GROUP_B
+- source: flow-NC-WT-02
+  relation: HAS_STEP
+  target: DECISION_ROOT
+  source_evidence_ids:
+  - ev-NC-WT-02@1.0.0-DECISION_ROOT
+Evidence:
+- evidence_id: ev-NC-WT-02@1.0.0-summary
+  source_id: NC-WT-02@1.0.0
+  locator: /summary
+  excerpt: 从偏焊表现出发，按 A 焊缝偏移、B 巴片偏移两大类分为六条支路。每条支路逐级排查，命中即进入原因判定与返修；六条支路全部未命中，升级上报 ME。
+  content_hash: sha256:22aa335de8eed1eae3677b4d7abb024026bb99dd3a954620fe89a7e335bdfdfe
+- evidence_id: ev-NC-WT-02@1.0.0-A
+  source_id: NC-WT-02@1.0.0
+  locator: /groups/0/description
+  excerpt: 工件对位正常、极柱孔完整露出，焊接落点偏
+  content_hash: sha256:3f7b35e0e9d6ab1007ca387d4882def649e1d1cc1fd727ab5980397e6eb60d23
+- evidence_id: ev-NC-WT-02@1.0.0-B
+  source_id: NC-WT-02@1.0.0
+  locator: /groups/1/description
+  excerpt: 巴片与极柱的相对位置发生错动，按单步排查
+  content_hash: sha256:e729dafae57380f3593022a6d0852efe9050820058d25862b602bd381bf9e026
+- evidence_id: ev-NC-WT-02@1.0.0-A1
+  source_id: NC-WT-02@1.0.0
+  locator: /lanes/0/phenomenon
+  excerpt: 随机 1~3 个焊点偏移，位置与偏移方向都无规律
+  content_hash: sha256:92e21cc9575fbc3e582a3908a8d45601482167b0290f14471719f749e265efda
+- evidence_id: ev-NC-WT-02@1.0.0-A2
+  source_id: NC-WT-02@1.0.0
+  locator: /lanes/1/phenomenon
+  excerpt: 产出的连续 3 个产品都是固定位置的 1~3 个焊点偏移
+  content_hash: sha256:cbf27a3096d63618e18cf9c31a69a880969385bc9db7c1d4d03f21aa916c52dd
+- evidence_id: ev-NC-WT-02@1.0.0-A3
+  source_id: NC-WT-02@1.0.0
+  locator: /lanes/2/phenomenon
+  excerpt: 连续 3 个以上焊点朝同一方向偏移
+  content_hash: sha256:ee6bf822e58070918ca9700ae718ba7ecbbd60ff46e21d31697f9b18ec65b929
+- evidence_id: ev-NC-WT-02@1.0.0-B1
+  source_id: NC-WT-02@1.0.0
+  locator: /lanes/3/phenomenon
+  excerpt: 模组电芯堆叠错位（如上下错位 / 高低错位），巴片与极柱随之错位
+  content_hash: sha256:48f4f135c4e2a664f511432007b9c747892f6900e95ec4f738081cd1ed33fb0c
+- evidence_id: ev-NC-WT-02@1.0.0-B2
+  source_id: NC-WT-02@1.0.0
+  locator: /lanes/4/phenomenon
+  excerpt: CCS / 巴片放置错位偏移，如整体放置偏移导致边缘翘起、不能完全贴合电芯
+  content_hash: sha256:452317753c61464e1d3c769c5e00636001f20cb6adb4493f4278bb39d87ad37f
+- evidence_id: ev-NC-WT-02@1.0.0-B3
+  source_id: NC-WT-02@1.0.0
+  locator: /lanes/5/phenomenon
+  excerpt: CCS 来料巴片本身偏移（画板标注：较少，暂无示例）
+  content_hash: sha256:5c66eea50d26644072c451351f0445202bcbbded2afb6325eff8031d439bab6f
+- evidence_id: ev-NC-WT-02@1.0.0-gap_rework-0
+  source_id: NC-WT-02@1.0.0
+  locator: /shared_rules/gap_rework/branches/0/label
+  excerpt: ≤ 0.5 mm
+  content_hash: sha256:e2b3ee4fcc256c3b028883b4d0cfdddb0695190fecbdec9a83d4a53c7d22cc78
+- evidence_id: ev-NC-WT-02@1.0.0-gap_rework-1
+  source_id: NC-WT-02@1.0.0
+  locator: /shared_rules/gap_rework/branches/1/label
+  excerpt: ≥ 0.5 mm
+  content_hash: sha256:aaab4cd16b4021e21f17e084169ff91d7f74cd88384de40c3d219cb008508a81
+- evidence_id: ev-NC-WT-02@1.0.0-ESCALATE_ME
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/ESCALATE_ME/description
+  excerpt: 当相关排查支路均未命中时，停止自行处置，保留现场证据并升级给设备/工艺工程师。
+  content_hash: sha256:4d06b3eee9445ed48b3b2a6b72a751492121430c996bd1a078a8957c2e0e47d7
+- evidence_id: ev-NC-WT-02@1.0.0-ENTRY
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/ENTRY/description
+  excerpt: 从偏焊表现出发，按 A 焊缝偏移、B 巴片偏移两大类分为六条支路。每条支路逐级排查，命中即进入原因判定与返修；六条支路全部未命中，升级上报 ME。
+  content_hash: sha256:22aa335de8eed1eae3677b4d7abb024026bb99dd3a954620fe89a7e335bdfdfe
+- evidence_id: ev-NC-WT-02@1.0.0-A1_GATE
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_GATE/description
+  excerpt: 检查异常表现是否是个别随机偏焊（典型表现：随机 1~3 个焊点偏移，位置与偏移方向都无规律）
+  content_hash: sha256:48b8442f104fc04b8310e051a8c1ed847ce76632ef9066987dc7ee9ff6767256
+- evidence_id: ev-NC-WT-02@1.0.0-A1_02
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_02/description
+  excerpt: 抽检批次电芯来料极柱表面是否有脏污 / 氧化 / 划痕 / 毛刺（视觉拟合圆心偏离极柱实际中心）；确认寻址防呆无报警。
+  content_hash: sha256:33890f35436c882411702361840dd9de96aed81f7327bf484ec3d0e5a3947db8
+- evidence_id: ev-NC-WT-02@1.0.0-A1_02-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_02/on_hit/reason
+  excerpt: 极柱表面缺陷导致视觉圆心拟合偏移
+  content_hash: sha256:b0b7b0ec99c801693b86a4e4e7940d5004299455e9a7e90878800efda1cb2122
+- evidence_id: ev-NC-WT-02@1.0.0-A1_02-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_02/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-A1_03
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_03/description
+  excerpt: 挑出异常电芯做极柱寻址验证，确认是否寻址圆心相对极柱实际中心存在偏差。
+  content_hash: sha256:576b91486747ff6da51b5acaa77ca8f7ed73e9ebdaec13eb5c3af4da8353aa83
+- evidence_id: ev-NC-WT-02@1.0.0-A1_03-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_03/on_hit/reason
+  excerpt: 视觉模板 / 寻址基准偏差
+  content_hash: sha256:2b4f476c47593a1905cbe109f56f41a0d95f4f9889e228f8004909d26f9d458b
+- evidence_id: ev-NC-WT-02@1.0.0-A1_03-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_03/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-A1_04
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_04/description
+  excerpt: 检查极柱寻址防呆是否应报警而未卡出、灵敏度是否异常。
+  content_hash: sha256:0f07788e56c8590486dfaa01a0ae603bf35117d9b5325c81f273077b11d9842c
+- evidence_id: ev-NC-WT-02@1.0.0-A1_04-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_04/on_hit/reason
+  excerpt: 寻址防呆机构 / 灵敏度异常
+  content_hash: sha256:6caef038472bc770a3e76d9cb5fb631c6d1b1dc3411e67be772596c2b072bd10
+- evidence_id: ev-NC-WT-02@1.0.0-A1_04-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_04/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-A1_05
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_05/description
+  excerpt: 焊缝相对极柱中心偏移时，检查极柱寻址及单点纠偏数据，看是否工件位置正常而视觉寻址 / 纠偏基准错位。
+  content_hash: sha256:cd859e9d88f077ef0facbec69ea98a2d19513b2a6be84e45e81237e715e12945
+- evidence_id: ev-NC-WT-02@1.0.0-A1_05-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_05/on_hit/reason
+  excerpt: 视觉错位
+  content_hash: sha256:521074eec6543c781ac66ee7d37175f448aafb1c0f61b1ef78436b47c1836e3c
+- evidence_id: ev-NC-WT-02@1.0.0-A1_05-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A1_05/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-A2_GATE
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A2_GATE/description
+  excerpt: 检查异常表现是否是同一焊点固定偏焊（典型表现：产出的连续 3 个产品都是固定位置的 1~3 个焊点偏移）
+  content_hash: sha256:4bfadea1f2031a0a5e539d867f04ff25ef2409d4150a59e948aaeac5d3b18322
+- evidence_id: ev-NC-WT-02@1.0.0-A2_02
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A2_02/description
+  excerpt: 首件工装小功率焊接，振镜对角打标对比，检查该视场角落是否存在畸变。
+  content_hash: sha256:27393aeaee414457bf3f421cb1c39b3cf40834e2de444806ce93c9e5636f785d
+- evidence_id: ev-NC-WT-02@1.0.0-A2_02-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A2_02/on_hit/reason
+  excerpt: 振镜 / 扫描头在该视场角落存在畸变
+  content_hash: sha256:4e941046a4d934bb04a50ee3b18afde66b2961806fdf155b2b044979429252cd
+- evidence_id: ev-NC-WT-02@1.0.0-A2_02-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A2_02/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-A2_03
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A2_03/description
+  excerpt: 打标正常时，核对该段程序轨迹示教坐标，看是否该段轨迹坐标相对极柱写偏。
+  content_hash: sha256:f970532ad9b180683c167c473a2875217e1fd75712f1c8c04c2431e082361261
+- evidence_id: ev-NC-WT-02@1.0.0-A2_03-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A2_03/on_hit/reason
+  excerpt: 程序该段轨迹坐标示教偏差
+  content_hash: sha256:bdf4814261ebc9e4b6024feacdf771ad9fdd274d8de06440310eaf25723c52e7
+- evidence_id: ev-NC-WT-02@1.0.0-A2_03-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A2_03/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-A3_GATE
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_GATE/description
+  excerpt: 检查异常表现是否是系统性同向偏移（典型表现：连续 3 个以上焊点朝同一方向偏移）
+  content_hash: sha256:dd6875503042e3f277313e616f0fe85bae6d185560f0603848dd122dd6667690
+- evidence_id: ev-NC-WT-02@1.0.0-A3_02
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_02/description
+  excerpt: 检查治具 / 托盘定位基准（定位销、定位面）是否偏移或磨损。
+  content_hash: sha256:88512891f140dd35f69f56459911c5286cc8d97eda8367bc925cbf5a3ebe5226
+- evidence_id: ev-NC-WT-02@1.0.0-A3_02-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_02/on_hit/reason
+  excerpt: 模组托盘 / 治具定位基准整体偏移
+  content_hash: sha256:3d5f99b6145ae77d82a6477adfa9fa3947d68d2d486590d78db79fc2ae5c135a
+- evidence_id: ev-NC-WT-02@1.0.0-A3_02-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_02/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-A3_03
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_03/description
+  excerpt: 检查相机 / 光源支架有无松动。
+  content_hash: sha256:557e9c408c232d0f49a05bc1177ac8dfb861e006304f654535003a0fccf5506c
+- evidence_id: ev-NC-WT-02@1.0.0-A3_03-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_03/on_hit/reason
+  excerpt: 相机 / 光源松动导致取景偏移
+  content_hash: sha256:6118470a59e72be2bc67833fa8b7aa6db4049b470761ef72b5f08ded874d4487
+- evidence_id: ev-NC-WT-02@1.0.0-A3_03-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_03/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-A3_04
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_04/description
+  excerpt: 标准首件工装验证相机—机器人标定精度，检查是否整体同向漂移。
+  content_hash: sha256:76322ec2708a55922a91bed14942c82693faaea28eb54ca9c51dbb36645a6ae7
+- evidence_id: ev-NC-WT-02@1.0.0-A3_04-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_04/on_hit/reason
+  excerpt: 相机—机器人手眼标定整体漂移
+  content_hash: sha256:2aae56ac25c9841d7ce8aa0fadde383ed00bbd33a4260ad525f9c10185f4f87e
+- evidence_id: ev-NC-WT-02@1.0.0-A3_04-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_04/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-A3_05
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_05/description
+  excerpt: 核对当前程序版本是否与产品 / BOM 不一致。
+  content_hash: sha256:774014cdb38b594b7cb55bcf96106e338b9aa7f06fca315a8de560f1b5c59acf
+- evidence_id: ev-NC-WT-02@1.0.0-A3_05-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_05/on_hit/reason
+  excerpt: 调错程序版本 / 调用旧轨迹
+  content_hash: sha256:4474e2c6f2e5000defea992491452d76634562d0b377d1a47b4f12415c48ecbc
+- evidence_id: ev-NC-WT-02@1.0.0-A3_05-rule
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/A3_05/on_hit/rework_rule_id
+  excerpt: gap_rework
+  content_hash: sha256:9bb31c8c390bb61cc3348539f19ac919ea43e44ab2714972139a30c7492cc4f5
+- evidence_id: ev-NC-WT-02@1.0.0-SELECT_GROUP_A
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/SELECT_GROUP_A/description
+  excerpt: 工件对位正常、极柱孔完整露出，焊接落点偏。请根据现场异常表现选择最吻合的排查支路：
+  content_hash: sha256:43900f002680887b7bf46fbb924f660bbad8279dae59fb5f41e58bd9d16639e6
+- evidence_id: ev-NC-WT-02@1.0.0-B1_01
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/B1_01/description
+  excerpt: 检查模组是否存在电芯堆叠错位。
+  content_hash: sha256:aef76805827edbf60e319a4ce8523e4d410b6fc502b8dda62b6c8f72376f0d69
+- evidence_id: ev-NC-WT-02@1.0.0-B1_01-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/B1_01/on_hit/reason
+  excerpt: 堆叠错位导致巴片与极柱错位
+  content_hash: sha256:58e67020097faa33405d4e439562f9b8963aa7696911bd0fd995445f6dff145f
+- evidence_id: ev-NC-WT-02@1.0.0-B2_01
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/B2_01/description
+  excerpt: 检查 CCS / 巴片放置是否错位偏移。
+  content_hash: sha256:2f1cb87f8a023552df12796289b0eb156a420907209bc0b4261581fa03433b39
+- evidence_id: ev-NC-WT-02@1.0.0-B2_01-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/B2_01/on_hit/reason
+  excerpt: CCS / 巴片放置偏移，焊缝按极柱寻址抓拍极柱中心焊接
+  content_hash: sha256:97270491ef7264cc46b88d100951a5ab2074b20da02a8769ce6178f483334f23
+- evidence_id: ev-NC-WT-02@1.0.0-B3_01
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/B3_01/description
+  excerpt: 检查 CCS 来料巴片是否偏移。
+  content_hash: sha256:1bc8e82e1786fecdc3517e10bfb03acf78e158eccb48de71cb137c80ced5633c
+- evidence_id: ev-NC-WT-02@1.0.0-B3_01-reason
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/B3_01/on_hit/reason
+  excerpt: CCS / 巴片来料偏移，焊缝按极柱寻址抓拍极柱中心焊接
+  content_hash: sha256:558eef46d632ac6b957043653154f3b360556d6c58975c63a3bdc004e73f59ba
+- evidence_id: ev-NC-WT-02@1.0.0-SELECT_GROUP_B
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/SELECT_GROUP_B/description
+  excerpt: 巴片与极柱的相对位置发生错动，按单步排查。请根据现场异常表现选择最吻合的排查支路：
+  content_hash: sha256:6eb383e893b4d2b7b42d4f28ea230360355e08762ed043525138b1167bb3ae1e
+- evidence_id: ev-NC-WT-02@1.0.0-DECISION_ROOT
+  source_id: NC-WT-02@1.0.0
+  locator: /nodes/DECISION_ROOT/description
+  excerpt: 工件对位是否正常、极柱孔是否完整露出，而焊接落点偏？
+  content_hash: sha256:016e77be1a2f17d3cfd151411a539bf7ea4ae79bcd01929226152ae63af5b4c3
+synthetic_example:
+  origin: synthetic
+  Equipment:
+    id: eq-demo-01
+    factory_id: F-DEMO
+    line_id: L-DEMO
+  Alarm:
+    id: alarm-demo-01
+    alarm_code: WELD-DEMO
+    occurred_at: '2026-12-21T02:00:00Z'
+  ProcessInstance:
+    instance_id: pi-demo-01
+    process_id: flow-NC-WT-02
+    process_version: NC-WT-02@1.0.0
+    state_version: 5
+    current_step_id: A1_02
+    status: in_progress
+  relations:
+  - - alarm-demo-01
+    - OBSERVED_ON
+    - eq-demo-01
+  - - alarm-demo-01
+    - INDICATES
+    - sym-A1
+  - - NC-WT-02@1.0.0
+    - APPLIES_TO
+    - eq-demo-01
+  - - pi-demo-01
+    - TRIGGERED_BY
+    - alarm-demo-01
+  - - pi-demo-01
+    - REALIZES
+    - flow-NC-WT-02
+  - - pi-demo-01
+    - CURRENT_STEP
+    - A1_02
+  Case: []
