@@ -36,16 +36,16 @@ class StudioTest(unittest.TestCase):
         self.assertTrue(c['relations'])
         self.assertTrue(c['sentences'])
         self.assertTrue(any(s['name']=='关系扩展 2' for s in c['stages']))
-        self.assertEqual(self.runq(mode='graph',spaces=['不存在'])['hits'],[])
+        self.admin('/knowledge/search',dict(query='A1_02',mode='graph',spaces=['不存在']),403)
         self.assertEqual(self.runq(context={'factory_id':'OTHER'})['hits'],[])
         for invalid in [{'mode':'invalid'},{'keyword':101},{'top_k':0},{'spaces':'x'},{'rerank':'no'}]:
             self.admin('/knowledge/search',dict(query='偏焊',**invalid),422)
 
     def test_trace_annotation_and_evaluation(self):
-        r=self.runq(query='0.50 mm')
+        r=self.runq(query='0.50 mm 如何返工？')
         self.assertEqual(r['status'],'conflict')
         self.assertEqual(r['sentences'][0]['citations'],[1,2])
-        self.admin('/knowledge/search',dict(query='0.50 mm',top_k=1),422)
+        self.assertEqual(len(self.runq(query='0.50 mm 如何返工？',top_k=1)['hits']),2)
         self.assertEqual(self.admin('/admin/studio/trace/'+r['trace_id']),r)
         self.assertEqual(self.call('GET','/admin/studio/trace/'+r['trace_id'])[0],403)
         self.admin('/agent-memory/query-references/'+r['query_reference_id'])
@@ -63,9 +63,9 @@ class StudioTest(unittest.TestCase):
         Image.new('RGB',(32,16),'red').save(raw,format='PNG')
         data=base64.b64encode(raw.getvalue()).decode()
         p=self.admin('/admin/import',{'source_name':'camera.png','base64':data,
-                     'caption':'设备：CAM-X99\n工序：极柱表面检测','space':'现场图片'},201)
+                     'caption':'设备：CAM-X99\n工序：极柱表面检测','space':'制造工艺'},201)
         pid=p['page_id']
-        self.assertEqual(self.runq(spaces=['现场图片'])['hits'],[])
+        self.assertFalse(any(h['page_id']==pid for h in self.runq(query='CAM-X99')['hits']))
         proposal=self.admin('/admin/assets/entities/'+pid)['items'][0]
         self.assertEqual(proposal['name'],'CAM-X99')
         self.admin('/admin/pages/'+pid,{'entities':[0]},method='PUT')
@@ -76,8 +76,8 @@ class StudioTest(unittest.TestCase):
         w=self.admin('/admin/assets/wiki',dict(topic='极柱表面',pages=['NC-WT-02',pid]),201)
         self.assertEqual(len(w['parents']),2)
         self.admin('/admin/pages/'+w['page_id']+'/publish',{})
-        r=self.runq(spaces=['现场图片','制造工艺'],query='极柱表面',top_k=20)
-        self.assertEqual({i['space'] for i in r['hits']},{'现场图片','制造工艺'})
+        r=self.runq(spaces=['制造工艺'],query='极柱表面',top_k=20)
+        self.assertEqual({i['space'] for i in r['hits']},{'制造工艺'})
         self.admin('/admin/pages/'+pid+'/withdraw',{})
         self.admin('/admin/studio/trace/'+r['trace_id'],code=410)
         self.admin('/knowledge/pages/'+w['page_id'],code=404)
@@ -116,14 +116,14 @@ class StudioTest(unittest.TestCase):
         self.admin(path+'/publish',{})
         hits=self.runq(query='极柱',top_k=20)['hits']
         self.assertEqual(len(hits),len({h['evidence_id'] for h in hits}))
-        self.assertTrue(self.runq(query='极柱',spaces=['专题 Wiki'])['hits'])
+        self.assertTrue(self.runq(query='极柱',spaces=['制造工艺'])['hits'])
         self.admin(path+'/withdraw',{})
 
     def test_minimum_budget_settings(self):
         try:
             self.admin('/admin/studio/settings',dict(studio.LIMITS,max_k=2))
             self.assertEqual(self.runq()['config']['top_k'],2)
-            self.admin('/admin/studio/evaluate',dict(top_k=1),422)
+            self.admin('/admin/studio/evaluate',dict(top_k=1),201)
         finally:
             self.admin('/admin/studio/settings',studio.LIMITS)
 

@@ -56,8 +56,8 @@ async function studioPage(){
  <button type="submit" class="primary">${icon('search',18)}运行检索</button></div>
  <div class="labGrid"><div class="gap labSide">${card(`<div class="between"><h2>${icon('filter')}检索设置</h2>${btn('重置','resetLab')}</div>
  <h3>知识空间</h3><div class="stack">${groupChecks([...new Set([...info.spaces,...c.spaces])],'spaces',c.spaces)}</div>
- <small>不勾选时检索全部已发布知识</small>
- <details ${Object.keys(c.context).length?'open':''}><summary>设备与告警范围</summary>${filters(c.context)}</details>
+ <small>不勾选时仅查询当前空间</small>
+ <details ${Object.keys(c.context).length?'open':''}><summary>元数据筛选</summary>${filters(c.context)}</details>
  <hr>${settingsForm(c)}
  <div class="labActions">${btn('与上次对比','compareLab','','secondary')}${btn('REST 示例','restSample','','secondary')}</div>`)}
  ${card(`<div class="between"><h2>测试问题</h2>${tag(info.cases.length,'gray')}</div><div class="scroll">${map(info.cases,i=>btn(esc(i.query),'useCase',i.id,'item block'))||'<p class="sub space">在召回片段中标记正确依据。</p>'}</div>`)}</div>
@@ -108,7 +108,7 @@ function evidenceItem(h,i){
  <label class="pick"><input type="checkbox" name="gold" value="${esc(h.evidence_id)}">正确依据</label></div></div>`
 }
 function labelConfig(c){
- return `${modeNames[c.mode]} · K ${c.top_k} · 关键词 ${c.keyword}% · ${c.rerank?'重排':'原序'} · ${esc(c.spaces.join(' / ')||'全部空间')}`
+ return `${modeNames[c.mode]} · K ${c.top_k} · 关键词 ${c.keyword}% · ${c.rerank?'重排':'原序'} · ${esc(c.spaces.join(' / ')||currentSpace.name)}`
 }
 function comparison(a,b){
  const summary=(r,name)=>`<section><h3>${name}</h3><small>${labelConfig(r.config)}</small>
@@ -172,7 +172,7 @@ async function qualityPage(config){
  if(ticket!==epoch)return
  labInfo=info
  main.innerHTML=head('quality','用人工标记的正确依据检验检索和引用。每道题沿用标注时的知识空间和筛选范围。',btn('添加测试问题','studio','','primary'))+
- `<div class="labGrid"><div class="gap">${card(`<h2>批量评测</h2><form id="evaluation">${settingsForm(config||defaults(),2)}<button class="primary wide" type="submit">运行 ${info.cases.length} 个问题</button></form>`)}
+ `<div class="labGrid"><div class="gap">${card(`<h2>批量评测</h2><form id="evaluation">${settingsForm(config||defaults(),1)}<button class="primary wide" type="submit">运行 ${info.cases.length} 个问题</button></form>`)}
  ${card(`<h2>历史报告</h2>${map(info.reports,r=>btn(time(r.created_at)+`<small>召回 ${fmt(r.recall)} · 引用 ${fmt(r.citation_accuracy)}</small>`,'report',r.id,'item block'))||'<p class="sub space">暂无已完成的评测</p>'}`)}</div>
  <div class="gap"><div id="report">${reportPanel(info.reports[0])}</div>
  ${card(`<h2>测试集 ${tag(info.cases.length)}</h2>${map(info.cases,i=>`<div class="item between"><div>${btn(esc(i.query),'useCase',i.id)}<small>${esc(i.expected.join('、'))}</small></div>${btn('移除','removeCase',i.id,'danger sm')}</div>`)}`)}</div></div>`
@@ -225,7 +225,7 @@ async function libraryPage(){
  main.innerHTML=head('library','把现场资料和已发布知识整理成可检索的草稿，经人工核对后发布。',btn('审核队列','review','','secondary'))+
  `<div class="cols equal"><div class="gap">${card(`<h2>${icon('library')}导入图片或音视频</h2>
  <form id="mediaForm"><label>原始文件 · 最大 5 MB，音视频最多 10 分钟<input required type="file" id="asset" accept=".png,.webp,.jpg,.jpeg,.wav,.mp3,.m4a,.ogg,.mov,.webm,.mp4"></label>
- <label>知识空间<input id="mediaSpace" value="现场资料" maxlength="48" required></label>
+ <label>知识空间<input id="mediaSpace" readonly value="${esc(currentSpace.name)}" maxlength="48" required></label>
  <label>图片说明或字幕<textarea id="caption" maxlength="20000" placeholder="可填写设备、工序或异常现象。字幕每行以 00:12 这样的时间开头。"></textarea></label>
  <label class="pick"><input id="asr" type="checkbox">本机转写中文音轨（需要离线语音模型）</label>
  <div class="actions"><button class="primary">生成草稿</button>${btn('以图搜图','similar','','secondary')}</div></form><div id="similarList"></div>`)}</div>
@@ -259,8 +259,8 @@ async function openDraft(pid){
  await go('review')
  if(page==='review'&&draft?.page_id!==pid)await reviewPage(pid)
 }
-async function previewAsset(id,seconds=0){
- const ticket=epoch,s=await api('/admin/source/'+id)
+async function previewAsset(id,seconds=0,sid){
+ const ticket=epoch,s=await api((sid?'/knowledge/assets/':'/admin/source/')+id,null,'GET',sid)
  if(ticket!==epoch)return
  const kind={image:'img',video:'video',audio:'audio'}[s.media]
  if(!kind)return say('没有可预览媒体')
@@ -317,6 +317,7 @@ const studioActions={
  restSample:()=>{
    const body=JSON.stringify(readLab()).replaceAll("'","'\\''")
    const command=`curl -X POST '${location.origin}/api/v1/knowledge/search' \\
+ -H "X-KnowHub-Space: ${currentSpace.id}" \\
  -H "Authorization: Bearer $KNOWHUB_TOKEN" \\
  -H 'Content-Type: application/json' \\
  --data '${body}'`
@@ -326,8 +327,8 @@ const studioActions={
  previewAsset:id=>previewAsset(id),
  previewCaption:seconds=>previewAsset(draft.source_hash,+seconds),
  playHit:async i=>{
-   const h=activeTrace.hits[i],p=await api('/knowledge/pages/'+h.page_id)
-   return previewAsset(p.source_hash,parseFloat(h.locator)||0)
+   const h=activeTrace.hits[i],p=await api('/knowledge/pages/'+h.page_id,null,'GET',h.space_id)
+   return previewAsset(p.source_hash,parseFloat(h.locator)||0,h.space_id)
  },
  similar:async()=>{
    const ticket=epoch,data=await fileData($('#asset').files[0])

@@ -1,0 +1,126 @@
+"""P0 integration tests use independent databases and identities."""
+import json
+import tempfile
+import threading
+import unittest
+from http.client import HTTPConnection
+from pathlib import Path
+
+import app
+
+
+class Spaces(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.server = app.build(Path(tmp.name)/'test.sqlite3', shared=True)
+        self.addCleanup(self.server.server_close)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.shutdown)
+        self.token = json.loads((Path(tmp.name)/'test.keys.json').read_text())['admin']
+
+    def request(self, path, data=None, space='', token=None, status=200, method=None):
+        conn = HTTPConnection('127.0.0.1', self.server.server_port)
+        headers = {'Content-Type':'application/json'}
+        if token is None:
+            token = self.token
+        if token:
+            headers['Authorization'] = 'Bearer '+token
+        if space:
+            headers['X-KnowHub-Space'] = space
+        conn.request(method or ('GET' if data is None else 'POST'), '/api/v1'+path,
+                     json.dumps(data) if data is not None else None, headers)
+        response = conn.getresponse()
+        body = json.loads(response.read())
+        conn.close()
+        self.assertEqual(response.status, status, (path, str(body)[:200]))
+        return body
+
+    def create(self, name, fields=None):
+        return self.request('/spaces', dict(name=name,fields=fields or []),status=201)['id']
+
+    def publish(self, space, body='技术图纸的边框线宽为 0.50 mm，采用实线。', filters=None):
+        d = self.request('/admin/import',dict(source_name='规范.md',text=body),space,status=201)
+        path = '/admin/pages/'+d['page_id']
+        if filters:
+            self.request(path,dict(filters=filters),space,method='PUT')
+        return self.request(path+'/publish',{},space)
+
+    def test_empty_and_sample(self):
+        self.request('/spaces',token='',status=401)
+        self.assertEqual(self.request('/spaces')['items'],[])
+        space = self.create('研发')
+        for path in ['/knowledge/pages','/ontology/objects','/process-instances','/ontology/actions']:
+            self.assertEqual(self.request(path,space=space)['items'],[])
+        self.assertFalse(self.request('/admin/studio/overview',space=space)['cases'])
+        self.request('/spaces/sample',{},status=201)
+        self.request('/spaces/sample',{})
+        self.assertEqual(len(self.request('/spaces')['items']),2)
+        self.assertFalse(self.request('/knowledge/query',dict(query='偏焊'),space)['evidence'])
+
+    def test_isolation(self):
+        a,b = self.create('研发'),self.create('工艺')
+        x,y = self.publish(a),self.publish(b)
+        self.assertNotEqual(x['page_id'],y['page_id'])
+        self.request('/admin/pages/'+x['page_id']+'/withdraw',{},a)
+        self.assertEqual(len(self.request('/knowledge/pages',space=b)['items']),1)
+        who = self.request('/admin/identities',dict(name='工程师',kind='user',grants={a:'reader'}),status=201)
+        t = who['token']
+        self.request('/knowledge/pages',space=b,token=t,status=403)
+        self.request('/knowledge/query',dict(query='图纸',spaces=[b]),a,t,403)
+        self.request('/admin/import',{},a,t,403)
+        for path in ['/knowledge/pages/'+y['page_id'],'/knowledge/evidence/'+y['evidence_ids'][0],
+                     '/ontology/objects/'+y['page_id']]:
+            self.request(path,space=a,token=t,status=404)
+        self.request('/admin/identities/'+who['id'],dict(grants={b:'reader'}),method='PUT')
+        self.request('/knowledge/pages',space=a,token=t,status=403)
+        self.assertTrue(self.request('/knowledge/pages',space=b,token=t)['items'])
+
+    def test_login_expiration_and_revocation(self):
+        s = self.create('资料')
+        user = self.request('/admin/identities',dict(name='临时工程师',kind='user',grants={s:'reader'}),status=201)
+        conn = HTTPConnection('127.0.0.1',self.server.server_port)
+        conn.request('POST','/api/v1/session',json.dumps({}),{'Authorization':'Bearer '+user['token'],'Content-Type':'application/json'})
+        resp=conn.getresponse()
+        cookie=resp.getheader('Set-Cookie').split(';',1)[0]
+        self.assertEqual(resp.status,200)
+        conn.close()
+        def cookie_get():
+            c=HTTPConnection('127.0.0.1',self.server.server_port)
+            c.request('GET','/api/v1/spaces',headers={'Cookie':cookie})
+            r=c.getresponse()
+            result=json.loads(r.read())
+            c.close()
+            return r.status,result
+        self.assertEqual(cookie_get()[0],200)
+        session=next(iter(self.server.sessions))
+        self.server.sessions[session]=(user['id'],0)
+        self.assertEqual(cookie_get()[0],401)
+        self.request('/admin/identities/'+user['id'],dict(grants={}),method='PUT')
+        self.request('/spaces',token=user['token'])
+        self.request('/knowledge/pages',space=s,token=user['token'],status=403)
+        self.request('/session',token='invalid',status=401)
+
+    def test_search_and_versions(self):
+        self.request('/spaces/sample',{},status=201)
+        a = self.create('设计规范',[dict(key='release',label='软件版本',type='enum',options=['V1','V2'])])
+        x = self.publish(a,filters={'release':'V1'})
+        q = dict(query='技术图纸的边框线宽为 0.50 mm，采用哪种线型？')
+        r = self.request('/knowledge/query',q,a)
+        self.assertIn('实线',r['answer'])
+        self.assertEqual(self.request('/knowledge/query',dict(q,context={'release':'V2'}),a)['result_status'],'not_found')
+        self.request('/knowledge/query',dict(q,context={'other':'V2'}),a,status=422)
+        self.request('/knowledge/query',dict(q,context={'release':'V3'}),a,status=422)
+        both = dict(q,spaces=['制造工艺','设计规范'])
+        r1,r2 = [self.request('/knowledge/'+p,both,a) for p in ('query','search')]
+        self.assertEqual(r1['result_status'],'answered')
+        self.assertEqual([e['evidence_id'] for e in r1['evidence']],[e['evidence_id'] for e in r2['hits']])
+        path = '/admin/pages/'+x['page_id']
+        self.request(path+'/revise',{},a,status=201)
+        self.request(path,dict(body='技术图纸的边框线型改为点划线。'),a,method='PUT')
+        self.request(path+'/publish',{},a)
+        new = self.request('/knowledge/query',dict(query='图纸边框点划线'),a)
+        self.assertIn('点划线',new['evidence'][0]['excerpt'])
+        self.assertEqual(new['evidence'][0]['source_version'],new['version_id'])
+        self.request('/agent-memory/query-references/'+r['query_reference_id'],space=a,status=410)
+        self.request('/knowledge/evidence/'+x['evidence_ids'][0],space=a,status=404)

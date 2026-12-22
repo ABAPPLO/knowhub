@@ -100,7 +100,7 @@ def revise_captions(db,draft,body):
         if original['excerpt']!=line:
             eid=new('ev')
             db.put('ev',eid,dict(original,evidence_id=eid,excerpt=line,
-                   corrected_from=original['evidence_id'],content_hash=digest(line.encode())))
+                   published=False,source_version='draft',corrected_from=original['evidence_id'],content_hash=digest(line.encode())))
         revised.append(eid)
     draft.update(evidence_ids=revised,body='\n'.join(line.strip() for line in lines))
     db.audit('校对媒体说明',draft['page_id'])
@@ -186,9 +186,11 @@ def wiki(db,d):
             selected=ordered[:2]
         if not selected:
             continue
-        if any('gap_rework-' in e['evidence_id'] for e in selected):
-            selected=[e for e in selected if 'gap_rework-' not in e['evidence_id']]
-            selected.extend(e for e in evs if 'gap_rework-' in e['evidence_id'])
+        for rule in db.items('rule').values():
+            ids=rule['evidence_ids']
+            if any(e['evidence_id'] in ids for e in selected):
+                selected=[e for e in selected if e['evidence_id'] not in ids]
+                selected.extend(e for e in evs if e['evidence_id'] in ids)
         parents[p['page_id']]=p['version']
         parts.append(f"## {p['title']} · v{p['version']}")
         for e in selected:
@@ -197,7 +199,7 @@ def wiki(db,d):
     require(refs,'未找到主题相关的来源片段，请调整关键词')
     pid=new('wiki')
     draft=dict(page_id=pid,page_type='wiki',title=topic,body='\n\n'.join(parts),status='draft',owner='知识管理组',
-               version='0.1-draft',filters=filters,scope=' / '.join(filters.values()) or '演示空间',space='专题 Wiki',
+               version='0.1-draft',filters=filters,scope=' / '.join(filters.values()) or '不限',space=db.current['name'],
                evidence_ids=refs,updated_at=now(),parents=parents,links=list(parents),production_eligible=False,revision=1)
     db.put('draft',pid,draft)
     db.audit('生成专题草稿',pid,topic)

@@ -1,4 +1,4 @@
-"""KnowHub single-space local edition. Run with python knowhub_mvp/app.py."""
+"""KnowHub multi-space knowledge service. Run with python knowhub_mvp/app.py."""
 import base64
 import json
 import os
@@ -7,21 +7,21 @@ import secrets
 import sqlite3
 import traceback
 from datetime import datetime, timezone, timedelta
-from decimal import Decimal
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
-import yaml
-from content import extract, digest, retrieve
+from content import extract, digest
+import spaces
+import time
 from common import now, new, dump, Problem, require, text, exists, fingerprint
 import studio
 import assets
 
 ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = Path(os.getenv('KNOWHUB_DB', ROOT / 'knowhub_mvp/data/knowhub.sqlite3'))
+DATA_DIR = Path(os.getenv('KNOWHUB_DATA_DIR', Path.home() / '.knowhub'))
+DB_PATH = Path(os.getenv('KNOWHUB_DB', DATA_DIR / 'knowhub.sqlite3'))
 API = '/api/v1'
-SAMPLE = 'NC-WT-02'
 
 
 def check_time(t):
@@ -31,29 +31,7 @@ def check_time(t):
         raise Problem(422,'invalid_time','时间须为带时区的 ISO 8601 格式')
 
 
-class Store:
-    def __init__(self,path):
-        self.sql = sqlite3.connect(path,timeout=15,check_same_thread=False)
-        self.actor = 'system'
-        self.rid = new('req')
-        self.sql.execute('BEGIN IMMEDIATE')
-
-    def get(self,b,k):
-        row = self.sql.execute('SELECT value FROM items WHERE bucket=? AND id=?',(b,k)).fetchone()
-        return json.loads(row[0]) if row else None
-
-    def put(self,b,k,obj):
-        self.sql.execute('INSERT OR REPLACE INTO items VALUES(?,?,?)',(b,k,dump(obj)))
-
-    def drop(self,b,k):
-        self.sql.execute('DELETE FROM items WHERE bucket=? AND id=?',(b,k))
-
-    def items(self,b):
-        return {k:json.loads(v) for k,v in self.sql.execute('SELECT id,value FROM items WHERE bucket=? ORDER BY rowid DESC',(b,))}
-
-    def audit(self,action,oid='',note=''):
-        self.sql.execute('INSERT INTO history VALUES(?,?,?,?,?,?)',(now(),self.actor,action,oid,note,self.rid))
-
+class Store(spaces.Storage):
     @property
     def flow(self):
         return self.get('config','flow')
@@ -67,65 +45,9 @@ class Store:
         self.put('rel',key,dict(relation_id=key,source_id=src,target_id=dst,relation_type=kind,
                                 evidence_ids=eids,review_status=status,production_eligible=False))
 
-    def seed(self):
-        self.sql.execute('CREATE TABLE IF NOT EXISTS items(bucket TEXT,id TEXT,value TEXT,PRIMARY KEY(bucket,id))')
-        self.sql.execute('CREATE TABLE IF NOT EXISTS history(stamp TEXT,actor TEXT,action TEXT,object_id TEXT,note TEXT,request_id TEXT)')
-        if self.flow:
-            return
-        y = yaml.safe_load((ROOT/'KnowHub-NC-WT-02对象映射.yaml').read_text(encoding='utf-8-sig'))
-        flow = dict(y['ProcessDefinition'],nodes=y['ProcessStep'],edges=y['TRANSITIONS_TO'],
-                    hit_bindings={s['step_id']:s['on_hit'] for s in y['ProcessStep'] if 'on_hit' in s},
-                    title=y['Procedure']['title'],production_eligible=False)
-        self.put('config','flow',flow)
-        self.put('config','actions',y['ActionDescriptor'])
-        version = flow['version_id']
-        for e in y['Evidence']:
-            self.put('ev',e['evidence_id'],dict(e,page_id=SAMPLE,source_version=version,visibility_scope='sandbox',production_eligible=False))
-        first = y['Evidence'][0]
-        ids = [first['evidence_id']]
-        filters = dict(factory_id='F-DEMO',line_id='L-DEMO',equipment_id='eq-demo-01',alarm_code='WELD-DEMO')
-        page = dict(page_id=SAMPLE,version='1.0.0',title=flow['title'],body=first['excerpt'],scope='F-DEMO / EQ-DEMO-01',
-                    aliases=y['Procedure']['triggers'],filters=filters,owner='制造工艺组',updated_at=now(),page_type='procedure',
-                    evidence_ids=[e['evidence_id'] for e in y['Evidence']],status='published',production_eligible=False)
-        self.put('live',SAMPLE,page)
-        self.put('versions',version,page)
-
-        def obj(oid,kind,name,summary,eids,status='confirmed'):
-            self.put('obj',oid,dict(object_id=oid,object_type=kind,name=name,summary=summary,evidence_ids=eids,status=status,
-                                    version_id=version,scope=filters,production_eligible=False))
-
-        obj(SAMPLE,'Procedure',flow['title'],page['body'],ids)
-        obj(version,'ProcedureVersion','偏焊手册 · v1.0.0',page['body'],ids)
-        obj(flow['process_id'],'ProcessDefinition','偏焊排查流程',page['body'],ids)
-        obj('eq-demo-01','Equipment','焊接设备 EQ-DEMO-01','隔离空间合成设备',[])
-        self.relation(version,'APPLIES_TO','eq-demo-01',[],'candidate')
-        for kind in ('FaultMode','Symptom','RootCause'):
-            for x in y[kind]:
-                obj(x['id'],kind,x['name'],x.get('description') or self.get('ev',x['evidence_ids'][0])['excerpt'],x['evidence_ids'],
-                    'candidate' if kind=='RootCause' else 'confirmed')
-                if kind=='FaultMode':
-                    self.relation(SAMPLE,'DESCRIBES',x['id'],x['evidence_ids'])
-        for x in flow['nodes']:
-            obj(x['step_id'],'ProcessStep',x['title'],x['description'],x['evidence_ids'])
-            if x.get('lane_id'):
-                self.relation('sym-'+x['lane_id'],'CHECKED_BY',x['step_id'],x['evidence_ids'])
-        rule = y['DecisionRule'][0]
-        obj(rule['rule_id'],'DecisionRule',rule['name'],'两条原文在 0.5 mm 处重叠，待人工核实。',rule['evidence_ids'],'disputed')
-        for r in y['relations']:
-            self.relation(r['source'],r['relation'],r['target'],r['source_evidence_ids'],
-                          {'MAY_HAVE_ROOT_CAUSE':'candidate','USES_RULE':'disputed'}.get(r['relation'],'confirmed'))
-        self.put('draft','draft-review',dict(page,page_id='draft-review',title='偏焊排查 · 现场核对要点',
-            body='记录设备、告警与异常现象。根据焊缝偏移或巴片偏移选择排查分支。',status='in_review',
-            page_type='document',version='0.1-draft',evidence_ids=ids,links=['NC-WT-02'],revision=1))
-        self.put('alarm','alarm-demo-01',dict(alarm_id='alarm-demo-01',source_system='monitoring-demo',source_event_id='demo-01',
-            event_time=now(),received_at=now(),ingest_status='accepted',production_eligible=False,**filters))
-        inst = initial(flow,dict(filters,alarm_event_id='alarm-demo-01'),'pi-demo-01')
-        self.put('instance',inst['instance_id'],inst)
-        for i,op in enumerate([None,'opt_group_A','opt_A1',None],1):
-            event = dict(event_id='seed-'+str(i),source_system='knowhub-local-ui',event_time=now(),expected_state_version=i,
-                         idempotency_key='seed-'+str(i),step_id=inst['current_step_id'],payload=dict(outcome='select',option_id=op) if op else dict(outcome='pass'))
-            advance(self,inst,event)
-        self.audit('初始化样例',SAMPLE)
+    def install_sample(self):
+        from sample import install_sample
+        install_sample(self,ROOT,initial,advance)
 
     def neighbors(self,oid,q):
         exists(self.get('obj',oid))
@@ -169,12 +91,13 @@ def advance(db,inst,d):
             '步骤不匹配或流程已停止','invalid_transition')
     op = payload.get('outcome')
     if inst['pending_rule_id']:
-        val = payload.get('gap_mm')
-        require(op=='measurement' and payload.get('unit')=='mm' and isinstance(val,str) and re.fullmatch(r'\d{1,8}(\.\d{1,8})?',val),
-                '请记录有效的毫米测量值','invalid_transition')
+        rule=exists(db.get('rule',inst['pending_rule_id']))
+        val = payload.get(rule['input_key'])
+        require(op=='measurement' and payload.get('unit')==rule['unit'] and isinstance(val,str) and re.fullmatch(r'\d{1,8}(\.\d{1,8})?',val),
+                '请记录有效的测量值及单位','invalid_transition')
         inst['status']='awaiting_human_review'
-        inst['blocked_reason']='rule_conflict' if Decimal(val)==Decimal('0.5') else 'human_signoff_required'
-        inst['evidence_ids']=db.get('obj','gap_rework')['evidence_ids']
+        inst['blocked_reason']='rule_conflict' if studio.overlap(rule,val) else 'human_signoff_required'
+        inst['evidence_ids']=rule['evidence_ids']
     elif op=='uncertain':
         inst['status']='awaiting_input'
     elif op=='hit' and cur in flow['hit_bindings']:
@@ -208,6 +131,7 @@ def replay(db,key,d,create):
 
 def intake(db,d):
     name = text(d.get('source_name'))
+    require(d.get('space',db.current['name']) in (db.current['name'],db.sid),'请切换到目标空间')
     if 'base64' in d:
         raw = base64.b64decode(text(d['base64'],8_000_000),validate=True)
     else:
@@ -254,11 +178,11 @@ def intake(db,d):
     links = [oid for oid,o in db.items('obj').items() if o['status']=='confirmed' and
              any(token.lower() in body.lower() for token in (o['name'],oid))][:8]
     page = dict(page_id=pid,title=title,body=body,page_type='document',owner='知识管理组',status='draft',
-                version='0.1-draft',filters={},scope='演示空间',evidence_ids=eids,source_name=name,source_hash=sid,
+                version='0.1-draft',filters={},scope='不限',evidence_ids=eids,source_name=name,source_hash=sid,
                 updated_at=now(),production_eligible=False,links=links,revision=1)
     if source.get('media'):
         page.update(media=source['media'],page_type=source['media'])
-    page['space']=text(d.get('space','综合资料'),48)
+    page['space']=db.current['name']
     db.put('draft',pid,page)
     db.audit('导入资料',pid,name)
     return 201,page
@@ -277,9 +201,9 @@ def manage(db,method,path,d):
             return 200,dict(items=list(db.items('draft').values()),failed=[{k:v for k,v in s.items() if k!='raw'}
                              for s in db.items('source').values() if s.get('error')])
         if path=='/admin/history':
-            rows = db.sql.execute('SELECT * FROM history ORDER BY rowid DESC LIMIT 300')
+            rows = db.sql.execute('SELECT * FROM history WHERE space_id=? ORDER BY rowid DESC LIMIT 300',(db.sid,))
             return 200,dict(audit=[dict(zip(('time','actor','action','object_id','note','request_id'),row)) for row in rows],
-                            versions=[{k:p[k] for k in ('page_id','title','updated_at','version','owner')} for p in db.items('versions').values()])
+                            versions=[{k:p.get(k) for k in ('page_id','title','updated_at','version','owner','readonly')} for p in db.items('versions').values()])
         if path.startswith('/admin/pages/'):
             key=unquote(path.split('/')[-1])
             return 200,exists(db.get('draft',key))
@@ -294,7 +218,7 @@ def manage(db,method,path,d):
     match = re.fullmatch('/admin/pages/([^/]+)(?:/(publish|return|withdraw|revise))?',path)
     require(match,'管理接口不存在','not_found',404)
     pid,act = match.groups()
-    require(pid!=SAMPLE,'内置流程样例只读','protected',409)
+    require(not (db.get('live',pid) or {}).get('readonly'),'内置流程样例只读','protected',409)
     require(method==('POST' if act else 'PUT'))
     note = text(d.get('note','人工核实'),500)
     live = db.get('live',pid)
@@ -330,6 +254,17 @@ def manage(db,method,path,d):
             assets.invalidate(db,pid)
         num = 1+sum(v['page_id']==pid for v in db.items('versions').values())
         draft.update(status='published',version=f'{num}.0.0',reviewer=db.actor)
+        if not draft.get('parents'):
+            # Never mutate evidence that has already been published.
+            remap={}
+            for old in draft['evidence_ids']:
+                e=exists(db.get('ev',old))
+                eid=new('ev') if e.get('published') or '@' in e['source_version'] or e['page_id']!=pid else old
+                remap[old]=eid
+                db.put('ev',eid,dict(e,page_id=pid,evidence_id=eid,source_version=pid+'@'+draft['version'],published=True))
+            draft['evidence_ids']=list(remap.values())
+            for entity in draft.get('entities',[]):
+                entity['evidence_id']=remap[entity['evidence_id']]
         draft.pop('return_note',None)
         db.put('versions',pid+'@'+draft['version'],draft)
         db.put('live',pid,draft)
@@ -353,17 +288,31 @@ def manage(db,method,path,d):
             old_body=draft['body']
             for field,limit in [('title',200),('body',200000),('owner',100)]:
                 draft[field]=text(d.get(field,draft[field]),limit)
-            draft['space']=text(d.get('space',draft.get('space','综合资料')),48)
+            require(d.get('space',db.current['name']) in (db.current['name'],db.sid),'不能跨空间修改资料')
+            draft['space']=db.current['name']
             if 'entities' in d:
                 draft['entities']=assets.accept_entities(db,draft,d['entities'])
-            if draft.get('media') and draft['body']!=old_body:
+            if draft['body']!=old_body:
+                require(not draft.get('parents'),'专题正文由来源生成，请重新生成专题')
                 selected={(e['kind'],e['name']) for e in draft.get('entities',[])}
-                assets.revise_captions(db,draft,draft['body'])
+                if draft.get('media'):
+                    assets.revise_captions(db,draft,draft['body'])
+                else:
+                    try:
+                        _,_,chunks=extract('revision.txt',draft['body'].encode())
+                    except ValueError as exc:
+                        raise Problem(422,'invalid_revision',str(exc))
+                    draft['evidence_ids']=[]
+                    for loc,excerpt in chunks:
+                        eid=new('ev')
+                        db.put('ev',eid,dict(evidence_id=eid,page_id=pid,source_id='编辑稿 · '+draft['title'],
+                              source_version='draft',locator=loc,excerpt=excerpt,content_hash=digest(excerpt.encode()),
+                              production_eligible=False,visibility_scope=db.sid))
+                        draft['evidence_ids'].append(eid)
                 draft['entities']=[e for e in assets.proposals(db,draft) if (e['kind'],e['name']) in selected]
             filters = d.get('filters',draft['filters'])
-            require(isinstance(filters,dict) and set(filters)<=set(['factory_id','line_id','equipment_id','alarm_code']))
-            draft['filters']={k:text(v,100) for k,v in filters.items() if v}
-            draft['scope']=' / '.join(draft['filters'].values()) or '演示空间'
+            draft['filters']=spaces.validate(db,filters)
+            draft['scope']=' / '.join(draft['filters'].values()) or '不限'
             links = d.get('links',draft['links'])
             require(isinstance(links,list) and len(links)<=30 and all(isinstance(s,str) and s!=pid and db.get('obj',s) for s in links))
             draft.update(links=links,aliases_text=str(d.get('aliases_text',draft.get('aliases_text','')))[:300],status='in_review')
@@ -385,7 +334,7 @@ def save_ref(db,d):
     ctx = d.get('context',{})
     require(isinstance(ctx,dict))
     ref = dict(reference_id=rid,object_ids=obj,evidence_ids=ev,version_id=d.get('version_id'),versions=versions,
-               context={k:text(v) for k,v in ctx.items() if k in ('equipment_id','factory_id','line_id','alarm_event_id','alarm_code') and v},
+               context=spaces.validate(db,ctx),space_ids=db.read_ids,
                result_status=text(d.get('result_status','answered')),actor=db.actor,created_at=now(),production_eligible=False)
     db.put('ref',rid,ref)
     return ref
@@ -395,27 +344,24 @@ def route(db,m,path,d,q):
     get = m=='GET'
     post = m=='POST'
     if path.startswith('/admin/'):
-        require(db.actor=='console','仅限本机知识管理员','not_authorized',403)
         if path.startswith('/admin/studio/'):
             return studio.manage(db,m,path.removeprefix('/admin/studio/'),d,save_ref)
         if path.startswith('/admin/assets/'):
             return assets.manage(db,m,path.removeprefix('/admin/assets/'),d)
         return manage(db,m,path,d)
-    if path=='/knowledge/search' and post:
-        return 200,studio.run(db,d,save_ref)
-    if path=='/knowledge/query' and post:
-        text(d.get('query'),1000)
-        require(isinstance(d.get('context',{}),dict))
-        result = retrieve(db,d)
-        ref = save_ref(db,dict(object_ids=[result['object_id']] if result.get('object_id') else [],
-                       evidence_ids=[e['evidence_id'] for e in result['evidence']],version_id=result.get('version_id'),
-                       context=d.get('context',{}),result_status=result['result_status']))
-        result['query_reference_id']=ref['reference_id']
-        studio.log_standard(db,d,result)
-        db.audit('知识检索',ref['reference_id'],result['result_status'])
-        return 200,result
+    if path in ('/knowledge/query','/knowledge/search') and post:
+        db.search_scope(d.get('spaces',[]))
+        standard=path.endswith('/query')
+        result=studio.run(db,d,save_ref,standard=standard)
+        return 200,studio.answer(db,result,d) if standard else result
     if path=='/knowledge/pages' and get:
         return 200,dict(items=[{k:v for k,v in p.items() if k not in ('body','evidence_ids')} for p in db.items('live').values()])
+    if path.startswith('/knowledge/assets/') and get:
+        key=path.split('/')[-1]
+        live=next((p for p in db.items('live').values() if p.get('source_hash')==key),None)
+        exists(live)
+        source=exists(db.get('source',key))
+        return 200,{k:v for k,v in source.items() if k!='raw'} | {'raw':source['raw'],'page_id':live['page_id']}
     if path.startswith('/knowledge/pages/') and get:
         return 200,exists(db.get('live',path.split('/')[-1]))
     if path.startswith('/knowledge/evidence/') and get:
@@ -426,7 +372,7 @@ def route(db,m,path,d,q):
     if path=='/ontology/objects' and get:
         return 200,dict(items=list(db.items('obj').values()),relations=list(db.items('rel').values()))
     if path=='/ontology/actions' and get:
-        return 200,dict(items=db.actions,execution_mode='description_only')
+        return 200,dict(items=db.actions or [],execution_mode='description_only')
     match = re.fullmatch('/ontology/objects/([^/]+)(/neighbors)?',path)
     if match and get:
         oid = match[1]
@@ -439,10 +385,15 @@ def route(db,m,path,d,q):
         ref = exists(db.get('ref',path.split('/')[-1]))
         require(ref['actor']==db.actor,'无法访问其他应用的引用','not_authorized',403)
         require(ref['created_at']>(datetime.now(timezone.utc)-timedelta(days=90)).isoformat(),'引用已过期','expired',410)
+        db.search_scope(ref.get('space_ids',[]))
         for key,version in ref['versions'].items():
             require((db.get('obj',key) or {}).get('version_id')==version,'引用来源已撤回或已更新','stale_reference',410)
         return 200,ref
     flow = db.flow
+    if not flow:
+        if get and path=='/process-instances':
+            return 200,dict(items=[])
+        raise Problem(404,'not_found','当前空间没有对应流程或事件')
     if get and path==f"/process-definitions/{flow['process_id']}/versions/{flow['version_id']}":
         return 200,flow
     if path=='/process-instances':
@@ -472,7 +423,7 @@ def route(db,m,path,d,q):
             return 200,dict(instance_id=iid,events=sorted(events,key=lambda e:e['state_version']))
         if post and sub in ('events','transition'):
             def submit():
-                require(d.get('source_system')==('knowhub-local-ui' if db.actor=='console' else db.actor),'事件来源与调用身份不符','not_authorized',403)
+                require(d.get('source_system')==('knowhub-local-ui' if db.person['kind']=='user' else db.actor),'事件来源与调用身份不符','not_authorized',403)
                 check_time(d.get('event_time'))
                 require(not db.get('event',text(d.get('event_id'))),'事件 ID 已使用','idempotency_conflict',409)
                 return 200,advance(db,inst,d)
@@ -507,8 +458,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Frame-Options','DENY')
         self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
         self.send_header('X-Request-ID',self.rid)
-        if cookie:
-            self.send_header('Set-Cookie',f'kh={cookie}; HttpOnly; SameSite=Strict; Path=/')
+        if cookie is not None:
+            flags='; Secure' if self.server.secure else ''
+            self.send_header('Set-Cookie',f'kh={cookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age={28800 if cookie else 0}'+flags)
         self.end_headers()
         self.wfile.write(raw)
 
@@ -518,35 +470,41 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get('Origin')
         port = self.server.server_port
         allowed = getattr(self.server,'allowed_hosts',set())
-        if host not in allowed or (origin and origin not in {'http://'+h for h in allowed}):
+        if host not in allowed or (origin and origin not in {('https://' if self.server.secure else 'http://')+h for h in allowed}):
             return self.send(403,dict(error='invalid_origin'))
         url = urlsplit(self.path)
         p = unquote(url.path)
         if self.command=='GET':
             if p in ('/','/index.html','/KnowHub-MVP.html'):
-                return self.send(200,(ROOT/'KnowHub-MVP.html').read_bytes(),'text/html',self.server.session)
-            if p in ('/ui.js','/ui.css','/studio.js','/studio.css'):
+                return self.send(200,(ROOT/'KnowHub-MVP.html').read_bytes(),'text/html',None if self.server.shared else self.server.session)
+            if p in ('/ui.js','/ui.css','/studio.js','/studio.css','/spaces.js','/spaces.css'):
                 return self.send(200,(ROOT/'knowhub_mvp'/p[1:]).read_bytes(),'text/javascript' if p.endswith('js') else 'text/css')
             if p==API+'/health':
-                return self.send(200,dict(status='ok',mode='local-demo',product='KnowHub',production_eligible=False))
+                return self.send(200,dict(status='ok',mode='shared' if self.server.shared else 'local-demo',product='KnowHub',production_eligible=False))
         if not p.startswith(API+'/'):
             return self.send(404,dict(error='not_found'))
+        session_cookie=None
         db = Store(self.server.path)
         db.rid = self.rid
         db.actor = 'anonymous'
         try:
+            path = p[len(API):]
             auth = self.headers.get('Authorization')
             cookie = SimpleCookie(self.headers.get('Cookie','')).get('kh')
+            actor=None
             if auth:
-                db.actor = self.server.users.get(auth,'anonymous')
-            elif cookie and cookie.value==self.server.session:
-                db.actor = 'console'
-            require(db.actor!='anonymous','需要有效的应用身份','unauthorized',401)
-            path = p[len(API):]
-            if db.actor=='mes-demo':
-                require(self.command=='GET' and path.startswith(('/knowledge/','/ontology/','/agent-memory/')) or path in ('/knowledge/query','/knowledge/search'), '仅允许知识读取','not_authorized',403)
-            if db.actor=='monitoring-demo':
-                require(path=='/ingestion/alarms' or path.startswith('/alarms/'),'监控应用仅能访问告警','not_authorized',403)
+                actor=self.server.users.get(auth)
+                if not actor and auth.startswith('Bearer '):
+                    row=db.sql.execute('SELECT id FROM identities WHERE token_hash=?',(fingerprint(auth[7:]),)).fetchone()
+                    actor=row[0] if row else None
+            elif cookie and not self.server.shared and cookie.value==self.server.session:
+                actor='console'
+            elif cookie:
+                actor,expiry=self.server.sessions.get(cookie.value,(None,0))
+                if expiry<time.time():
+                    actor=None
+            require(actor,'需要有效的登录凭据','unauthorized',401)
+            db.identify(actor)
             d = {}
             if self.command!='GET':
                 require(self.headers.get_content_type()=='application/json','请求须为 JSON')
@@ -555,7 +513,32 @@ class Handler(BaseHTTPRequestHandler):
                 d = json.loads(self.rfile.read(n) or b'{}')
                 require(isinstance(d,dict))
                 dump(d).encode()
-            status,result = route(db,self.command,path,d,parse_qs(url.query))
+            if path=='/session' and self.command=='POST':
+                require(auth and db.person['kind']=='user','请使用个人凭据登录','unauthorized',401)
+                session_cookie=secrets.token_urlsafe(32)
+                self.server.sessions[session_cookie]=(actor,time.time()+28800)
+                status,result=200,dict(name=db.person['name'])
+            elif path=='/session' and self.command=='DELETE':
+                require(actor!='console' or not self.server.shared,'无效的会话','unauthorized',401)
+                if cookie:
+                    self.server.sessions.pop(cookie.value,None)
+                session_cookie=''
+                status,result=200,dict(logged_out=True)
+            elif path=='/spaces' or path.startswith(('/spaces/','/admin/identities')):
+                status,result=spaces.catalog_api(db,self.command,path,d)
+                if path=='/spaces' and self.command=='GET':
+                    result.update(shared=self.server.shared)
+            else:
+                sid=self.headers.get('X-KnowHub-Space')
+                if not sid and len(db.catalog)==1:
+                    sid=next(iter(db.catalog))
+                if not sid and path in ('/knowledge/search','/knowledge/query') and d.get('spaces'):
+                    sid=db.resolve(d['spaces'])[0]
+                if not sid and path=='/admin/import' and d.get('space'):
+                    sid=db.resolve([d['space']])[0]
+                db.select(sid)
+                spaces.authorize(db,self.command,path)
+                status,result = route(db,self.command,path,d,parse_qs(url.query))
             if self.command=='GET' and not path.startswith('/admin'):
                 db.audit('读取',path[:240])
             db.sql.commit()
@@ -573,33 +556,55 @@ class Handler(BaseHTTPRequestHandler):
             status,result = 500,dict(error='internal_error',message='服务异常，请检查日志')
         finally:
             db.sql.close()
-        self.send(status,result)
+        self.send(status,result,cookie=session_cookie if status==200 else None)
 
-    do_GET = do_POST = do_PUT = serve
+    do_GET = do_POST = do_PUT = do_DELETE = serve
 
 
-def build(path,port=0,host=None):
-    path.parent.mkdir(parents=True,exist_ok=True)
+def build(path,port=0,host=None,*,shared=None,demo=False):
+    host = host or os.getenv('KNOWHUB_HOST','127.0.0.1')
+    shared = bool(shared or host not in ('127.0.0.1','localhost') or os.getenv('KNOWHUB_SHARED')=='1'
+                  or os.getenv('KNOWHUB_PUBLIC_HOST'))
+    path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if path==DB_PATH and not path.exists() and (ROOT/'knowhub_mvp/data/knowhub.sqlite3').exists() and not os.getenv('KNOWHUB_DB'):
+        print('发现旧版数据库，当前使用新数据目录。原库未改动，迁移步骤请查看 README。')
+    keys = path.with_suffix('.keys.json')
+    if keys.exists() and not json.loads(keys.read_text()).get('admin'):
+        raise RuntimeError('请先复制旧库至新路径，保留原版数据库和凭据用于回退')
     db = Store(path)
     try:
-        db.seed()
+        db.initialize()
+        db.identify('console')
+        if demo:
+            spaces.catalog_api(db,'POST','/spaces/sample',{})
+        if demo and not shared:
+            for actor in ('troubleshoot-agent','monitoring-demo','mes-demo'):
+                who=dict(id=actor,name=actor,kind='application',grants={'sample':{'troubleshoot-agent':'editor','monitoring-demo':'publisher'}.get(actor,'reader')})
+                db.sql.execute('INSERT OR IGNORE INTO identities VALUES(?,NULL,?)',(actor,dump(who)))
         db.sql.commit()
     finally:
         db.sql.close()
-    keys = path.with_suffix('.keys.json')
     if not keys.exists():
-        keys.write_text(json.dumps({a:secrets.token_urlsafe(32) for a in ('troubleshoot-agent','monitoring-demo','mes-demo')},indent=2))
-    host = host or os.getenv('KNOWHUB_HOST','127.0.0.1')
+        with os.fdopen(os.open(keys,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as out:
+            json.dump({'admin':secrets.token_urlsafe(32)},out)
+    credentials=json.loads(keys.read_text())
     server = ThreadingHTTPServer((host,port),Handler)
     server.path = path
+    server.shared=shared
+    server.sessions={}
+    server.secure=os.getenv('KNOWHUB_HTTPS')=='1'
     bound_host = server.server_address[0]
     configured_hosts = {f'127.0.0.1:{server.server_port}',f'localhost:{server.server_port}',
                         f'{bound_host}:{server.server_port}'}
     public_host = os.getenv('KNOWHUB_PUBLIC_HOST','').strip()
     if public_host:
+        configured_hosts.add(public_host)
         configured_hosts.add(f'{public_host}:{server.server_port}')
     server.allowed_hosts = configured_hosts
-    server.users = {'Bearer '+key:name for name,key in json.loads(keys.read_text()).items()}
+    server.users = {'Bearer '+credentials['admin']:'console'}
+    if demo and not shared:
+        for name in ('troubleshoot-agent','monitoring-demo','mes-demo'):
+            server.users['Bearer '+secrets.token_urlsafe(32)]=name
     server.session = secrets.token_urlsafe(32)
     return server
 

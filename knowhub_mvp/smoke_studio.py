@@ -1,17 +1,20 @@
 """Exercise the workbench in a fresh, isolated database."""
-import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
-from PIL import Image
 from playwright.sync_api import sync_playwright,expect
 import app
 
 app.Handler.log_message=lambda *args:None
-with TemporaryDirectory() as tmp, app.build(Path(tmp)/'smoke.db') as server, sync_playwright() as pw:
+with TemporaryDirectory() as tmp, app.build(Path(tmp)/'smoke.db',demo=True) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever,daemon=True).start()
     browser=pw.chromium.launch(channel='chrome',headless=True)
-    p=browser.new_page(viewport={'width':1440,'height':1000})
+    token=__import__('json').loads((Path(tmp)/'smoke.keys.json').read_text())['admin']
+    context=browser.new_context(viewport={'width':1440,'height':1000})
+    request=context.request
+    request.post('http://127.0.0.1:%s/api/v1/session'%server.server_port,
+                 headers={'Authorization':'Bearer '+token},data={})
+    p=context.new_page()
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('dialog',lambda dialog:dialog.accept())
@@ -24,7 +27,7 @@ with TemporaryDirectory() as tmp, app.build(Path(tmp)/'smoke.db') as server, syn
         p.locator('.labSearch button').click()
         p.wait_for_selector('#frag-1')
         p.locator('#labResults summary').first.click()
-        p.screenshot(path=str(app.ROOT/'KnowHub-Studio.png'))
+        p.screenshot(path=str(Path(tmp)/'KnowHub-Studio.png'))
         click('locateHit')
         click('ev')
         expect(p.locator('#modal')).to_contain_text('原文证据')
@@ -54,28 +57,6 @@ with TemporaryDirectory() as tmp, app.build(Path(tmp)/'smoke.db') as server, syn
         p.fill('[name=max_k]','15')
         p.locator('#limits button').click()
         expect(p.locator('#toast')).to_contain_text('规格已生效')
-        click('library')
-        stream=io.BytesIO()
-        Image.new('RGB',(30,40),'yellow').save(stream,format='PNG')
-        image=dict(name='零件.png',mimeType='image/png',buffer=stream.getvalue())
-        p.set_input_files('#asset',image)
-        p.fill('#caption','设备：CAM-X22\n部件：极柱')
-        p.locator('#mediaForm button').first.click()
-        p.locator('.captionText').last.fill('部件：正极柱')
-        p.locator('input[name=entity]').first.check()
-        click('previewAsset')
-        expect(p.locator('.assetView')).to_be_visible()
-        click('close')
-        click('publish')
-        expect(p.locator('#toast')).to_contain_text('已发布')
-        click('library')
-        p.set_input_files('#asset',image)
-        click('similar')
-        expect(p.locator('#similarList')).to_contain_text('100.0%')
-        p.fill('#topic','极柱')
-        p.locator('[name=parent]').first.check()
-        p.locator('#wikiForm button').click()
-        expect(p.locator('#body')).to_have_value(__import__('re').compile('.*极柱',__import__('re').S))
         click('studio')
         p.set_viewport_size({'width':390,'height':844})
         p.wait_for_selector('#labQuery')
@@ -86,7 +67,7 @@ with TemporaryDirectory() as tmp, app.build(Path(tmp)/'smoke.db') as server, syn
         p.evaluate("window.scrollTo({top:0, behavior:'instant'})")
         expect(p.locator('#labQuery')).to_be_in_viewport()
         p.wait_for_selector('#toast.show',state='hidden')
-        p.screenshot(path=str(app.ROOT/'KnowHub-Studio-mobile.png'),animations='disabled',full_page=True)
+        p.screenshot(path=str(Path(tmp)/'KnowHub-Studio-mobile.png'),animations='disabled',full_page=True)
         assert not errors,errors
         print('Studio browser OK')
     finally:

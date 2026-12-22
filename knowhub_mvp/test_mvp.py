@@ -10,7 +10,7 @@ class MvpTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp=tempfile.TemporaryDirectory()
-        cls.server=app.build(Path(cls.temp.name)/'test.sqlite3')
+        cls.server=app.build(Path(cls.temp.name)/'test.sqlite3',demo=True)
         cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True)
         cls.thread.start()
         cls.agent=next(k for k,v in cls.server.users.items() if v=='troubleshoot-agent')

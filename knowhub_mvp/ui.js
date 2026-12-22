@@ -1,18 +1,19 @@
 'use strict'
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const map=(list,fn)=>list.map(fn).join(''), time=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
-const names={...studioNames,search:'知识检索',graph:'知识图谱',flow:'流程进度',review:'导入与审核',manage:'知识版本',history:'审计记录',api:'API 调试'}
-const paths={...studioIcons,search:'M20 20l-5-5 M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0',graph:'M9 5h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 10v3H5v3m7-3h7v3',flow:'M3 3h7v6H3zM14 15h7v6h-7zM6 9v7q0 2 2 2h6M14 6h6m-3-3 3 3-3 3',review:'M5 3h10l4 4v14H5zM14 3v5h5M8 14l3 3 5-6',manage:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',history:'M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v6l4 2',api:'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',filter:'M2 7h5m4 0h11M2 17h12m4 0h4M7 4h4v6H7zM14 14h4v6h-4z',menu:'M3 5h18M3 12h18M3 19h18',book:'M12 6q-5-4-10-2v15q6-2 10 2 4-4 10-2V4q-5-2-10 2v15',arrow:'M4 12h16m-6-6 6 6-6 6',ok:'M3 12l6 6L21 5'}
+const names={spaces:'知识空间',...studioNames,search:'知识检索',graph:'知识图谱',flow:'流程进度',review:'导入与审核',manage:'知识版本',history:'审计记录',api:'API 调试'}
+const paths={spaces:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',...studioIcons,search:'M20 20l-5-5 M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0',graph:'M9 5h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 10v3H5v3m7-3h7v3',flow:'M3 3h7v6H3zM14 15h7v6h-7zM6 9v7q0 2 2 2h6M14 6h6m-3-3 3 3-3 3',review:'M5 3h10l4 4v14H5zM14 3v5h5M8 14l3 3 5-6',manage:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',history:'M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v6l4 2',api:'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',filter:'M2 7h5m4 0h11M2 17h12m4 0h4M7 4h4v6H7zM14 14h4v6h-4z',menu:'M3 5h18M3 12h18M3 19h18',book:'M12 6q-5-4-10-2v15q6-2 10 2 4-4 10-2V4q-5-2-10 2v15',arrow:'M4 12h16m-6-6 6 6-6 6',ok:'M3 12l6 6L21 5'}
 const icon=(n,w=18)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[n]}"/></svg>`
 const tag=(s,c='')=>`<span class="tag ${c}">${esc(s)}</span>`, card=s=>`<article class="panel">${s}</article>`
 const btn=(label,a,v='',cls='link')=>`<button type="button" class="${cls}" data-do="${a}" data-v="${esc(v)}">${label}</button>`
 const head=(p,sub,act='')=>`<div class="between heading"><div><h1>${names[p]}</h1><div class="sub">${sub}</div></div><div class="row">${act}</div></div>`
 const art=`<svg class="art" viewBox="0 0 380 220" fill="none"><defs><linearGradient id="glass" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#83b6ff"/></linearGradient><linearGradient id="base" x2=".3" y2="1"><stop stop-color="#77cfff"/><stop offset="1" stop-color="#1f58ea"/></linearGradient></defs><g stroke="#8ab9ff"><path d="M12 150L200 35l161 92-180 101zM155 16l200 118M93 194L356 44M118 66L360 197" stroke-dasharray="4 4"/><path d="M100 172l37-22v-46l90-50 66 37v60l56 30M139 105L85 72l-40 25M288 103l45-26V40"/></g><g transform="translate(210 65)"><path d="M-88 75v12l88 51 88-51V75" fill="#5e92ff"/><path d="M-88 75L0 24l88 51-88 51z" fill="url(#glass)" stroke="white"/><path d="M-76 48v15l76 44 76-44V48" fill="#2d64dc"/><path d="M-76 48L0 4l76 44-76 44Z" fill="url(#base)" stroke="white"/><path d="M-76 19v10L0 73l76-44V19" fill="#6897fe"/><path d="M-76 19l76-44 76 44L0 63Z" fill="url(#glass)" stroke="white" stroke-width="2"/><path d="M-45 15l35-20 42 24-35 20zm16 0L-9 4m-10 17L1 10M-9 27L11 16" stroke="#548bf6" stroke-width="3" stroke-linejoin="round"/></g><g fill="#447bff" stroke="#fff" stroke-width="3"><circle cx="84" cy="72" r="6"/><circle cx="332" cy="40" r="6"/><circle cx="349" cy="181" r="6"/><circle cx="100" cy="172" r="6"/></g></svg>`
-let page,timer,focusId='A1_02',instanceId=sessionStorage.getItem('knowhub.instance')||'',draft,flow,inst,graphData,question='个别随机偏焊，极柱表面要检查什么？',lastRef='',scope={},epoch=0
+let page,timer,focusId='',instanceId=sessionStorage.getItem('knowhub.instance')||'',draft,flow,inst,graphData,question='',lastRef='',scope={},epoch=0
 const main=$('#main'),modal=$('#modal')
+const requestId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
 function say(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('show'),3500)}
-async function api(path,data,method){
- const r=await fetch('/api/v1'+path,{method:method||(data?'POST':'GET'),headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
+async function api(path,data,method,sid){
+ const r=await fetch('/api/v1'+path,{method:method||(data?'POST':'GET'),headers:{...(sid?{'X-KnowHub-Space':sid}:spaceHeader()),'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
  const b=await r.json()
  if(!r.ok)throw Object.assign(Error((b.message||b.error)+' · HTTP '+r.status),{status:r.status})
  return b
@@ -20,9 +21,6 @@ async function api(path,data,method){
 function show(title,body){modal.innerHTML=`<div class="between"><h2>${esc(title)}</h2>${btn('✕','close','','icon')}</div>${body}`;modal.showModal();modal.scrollTop=0}
 const state={answered:'已找到依据',conflict:'规则冲突',insufficient_evidence:'证据不足',not_found:'未找到',candidates:'候选原因',candidate:'候选',confirmed:'已核实',disputed:'有争议',in_progress:'进行中',awaiting_input:'等待输入',awaiting_human_review:'待人工复核',draft:'草稿',in_review:'待审核'}
 const badge=s=>tag(state[s]||s,['answered','confirmed','in_progress'].includes(s)?'green':'amber')
-const fields={factory_id:'工厂',line_id:'产线',equipment_id:'设备',alarm_code:'告警码'}
-const filters=f=>`<div class="filters">${map(Object.keys(fields),k=>`<label>${fields[k]}<input name="${k}" placeholder="不限" value="${esc(f[k])}"></label>`)}</div>`
-const readFilters=()=>Object.fromEntries(Object.keys(fields).map(k=>[k,$('[name='+k+']').value.trim()]).filter(x=>x[1]))
 const evCard=(e,i)=>`<div class="ev"><div class="between"><div class="line"><span class="num">${i+1}</span><div><b>${esc(e.source_id)}</b><small>　${esc(e.locator)}</small></div></div>${btn('查看来源 ↗','ev',e.evidence_id)}</div><p>${esc(e.excerpt)}</p></div>`
 const relNames={MENTIONS:'提及',HAS_STEP:'包含步骤',DESCRIBES:'描述',SUPPORTED_BY:'依据',ASSOCIATED_WITH:'关联现象',CHECKED_BY:'检查项',USES_RULE:'引用规则',MAY_HAVE_ROOT_CAUSE:'可能原因',DEFINES:'定义流程',HAS_VERSION:'手册版本',APPLIES_TO:'适用设备',REFERENCES:'引用'}
 const typeNames={Entity:'本体对象',RootCause:'候选原因',FaultMode:'故障模式',Procedure:'排查手册',ProcessStep:'检查步骤',ProcedureVersion:'版本',ProcessDefinition:'流程',Document:'知识页',DecisionRule:'判定规则',Symptom:'异常现象',Equipment:'设备'}
@@ -31,35 +29,40 @@ function network(o,neighbors,mini=false){
  const points=shown.map((r,i)=>{const angle=(i/Math.max(1,shown.length))*Math.PI*2+Math.PI/4;return [Math.cos(angle)*x*.64+x,Math.sin(angle)*y*.69+y,r.object]})
  function node(a,b,t,center=false){
   const color=t.status!=='confirmed'?'#de9023':center?'#245fe8':t.object_type==='Symptom'?'#00a590':'#778ce9'
-  let name=t.object_type==='ProcessStep'?t.object_id:t.object_type==='ProcessDefinition'?'偏焊排查流程':t.name
+  let name=t.object_type==='ProcessStep'?t.object_id:t.name
   const len=mini?8:11
   return `<g class="node" role="button" tabindex="0" data-do="node" data-v="${esc(t.object_id)}" transform="translate(${a},${b})"><title>${esc(t.name)}</title><circle r="${center?23:16}" fill="${color}" opacity=".13"/><circle r="${center?16:10}" fill="${color}" stroke="#fff" stroke-width="2"/><text y="${center?34:27}" font-size="${mini?12:14}" text-anchor="middle" fill="#26385b" font-weight="550">${esc(name.length>len?name.slice(0,len-1)+'…':name)}</text></g>`
  }
  return `<div class="graphBox"><svg viewBox="0 0 ${w} ${h}">${map(points,([a,b,t])=>`<path d="M${x} ${y} L${a} ${b}" stroke="${t.status==='candidate'?'#e6ad56':'#9cb7ef'}" stroke-width="1.6" ${t.status==='confirmed'?'':'stroke-dasharray="5 3"'}/>`)}${map(points,([a,b,t])=>node(a,b,t))}${node(x,y,o,true)}</svg></div><div class="row legend">${map([['#245fe8','当前对象'],['#00a590','现象'],['#778ce9','关联对象'],['#de9023','待核实']],([c,l])=>`<span><i style="background:${c}"></i>${l}</span>`)}</div>`
 }
 async function searchPage(){
- main.innerHTML=`<section class="hero">${art}<div class="heroCopy"><h1>知识检索</h1><div class="sub">查找工艺手册、异常原因与排查步骤，追溯每条答案的原文依据。</div>
- <form class="query" id="sf">${icon('search',21)}<input id="q" aria-label="检索问题" value="${esc(question)}" maxlength="1000" required placeholder="输入问题或设备编码">${btn(icon('filter'),'filters','','icon')}<button class="primary">检索</button></form>
+ main.innerHTML=`<section class="hero">${art}<div class="heroCopy"><h1>知识检索</h1><div class="sub">在「${esc(currentSpace.name)}」中检索已发布资料，查看原文与版本。</div>
+ <form class="query" id="sf">${icon('search',21)}<input id="q" aria-label="检索问题" value="${esc(question)}" maxlength="1000" required placeholder="输入问题、关键词或对象编码">${btn(icon('filter'),'filters','','icon')}<button class="primary">检索</button></form>
  <div id="filters" ${Object.keys(scope).length?'':'hidden'}>${filters(scope)}</div>
- <div class="row examples">试试这些${map([['随机偏焊', '个别随机偏焊，极柱表面要检查什么？'],['巴片偏移','巴片偏移'],['0.5 mm 判定','0.5 mm 如何返工？']],([a,b])=>btn(a,'query',b,''))}</div></div></section><div id="results"></div>`
+ <div class="row examples">${map(currentSpace.examples||[],q=>btn(esc(q),'query',q,''))}</div></div></section><div id="results"></div>`
  $('#sf').onsubmit=e=>{e.preventDefault();run().catch(e=>say(e.message))}
- $('#sf .icon').title='筛选工厂、产线、设备与告警码'
- await run()
+ $('#sf .icon').title='按空间字段筛选'
+ $('#sf .icon').hidden=!fields.length
+ if(question)return run()
+ const items=(await api('/knowledge/pages')).items
+ if(!$('#results'))return
+ $('#results').innerHTML=card(items.length?'<h2>已发布资料</h2>'+map(items.slice(0,12),p=>btn(esc(p.title)+'<small>'+esc(p.scope)+'</small>','doc',p.page_id,'item block')):
+ '<div class="empty"><h3>这个空间还没有已发布资料</h3><p>发布后，可以在这里检索正文并核对引用。</p>'+(canEdit()?btn('导入第一份资料','review','','primary space'):'')+'</div>')
 }
 async function run(){
  const box=$('#results'),ticket=++epoch
  question=$('#q').value.trim();scope=readFilters()
  if(!question)return say('请输入问题')
  box.innerHTML='<div class="empty">正在检索已发布知识…</div>'
- const r=await api('/knowledge/query',{query:question,context:scope,include_graph:true,query_types:['procedure','root_cause','document']})
+ const r=await api('/knowledge/query',{query:question,context:scope,include_graph:true})
  if(ticket!==epoch)return
  lastRef=r.query_reference_id
- if(!r.page_id){box.innerHTML=card(`<div class="empty"><h3>未找到匹配的已发布知识</h3><p>试试缩短关键词或清除范围筛选。</p><div class="space">${btn('清空筛选','reset','','soft')}　${btn('查看知识版本','manage')}</div></div>`);return}
+ if(!r.page_id){box.innerHTML=card(`<div class="empty"><h3>未找到匹配的已发布知识</h3><p>试试缩短关键词或清除范围筛选。</p><div class="space">${btn('清空筛选','reset','','soft')}　${(canPublish()?btn('查看知识版本','manage'):'')}</div></div>`);return}
  const [o,n]=await Promise.all([api('/ontology/objects/'+r.object_id),api('/ontology/objects/'+r.object_id+'/neighbors')])
  if(ticket!==epoch)return
  const a=card(`<div class="between"><h2>${icon('book',20)}知识回答</h2>${badge(r.result_status)}</div><p class="answer">${esc(r.answer)}${btn('1','ev',r.evidence[0].evidence_id,'refnum')}</p>
  ${map(r.candidate_causes,c=>`<div class="callout warn"><b>候选原因 · 需现场核实</b>${esc(c.name)}</div>`)}
- <div class="meta">${btn(icon('review',15)+esc(r.title),'doc',r.page_id,'line')}<span>v${esc(r.matches[0].version)}</span>${btn('查看查询引用 ↗','ref',lastRef)+' '+btn('在调试台打开','debugQuery')}</div>`)
+ <div class="meta">${btn(icon('review',15)+esc(r.title),'doc',r.page_id,'line')}<span>v${esc(r.matches[0].version)}</span>${btn('查看查询引用 ↗','ref',lastRef)+(account.admin?' '+btn('在调试台打开','debugQuery'):'')}</div>`)
  const ev=card(`<div class="between"><h2>${icon('review',19)}原文证据 ${tag(r.evidence.length,'gray')}</h2>${btn('查看知识页','doc',r.page_id)}</div>${map(r.evidence,evCard)}`)
  const g=card(`<div class="between"><h2>${icon('graph')}关联图谱</h2>${btn('展开图谱 '+icon('arrow',15),'node',r.object_id)}</div>${network(o,n.neighbors,true)}`)
  let other=''
@@ -67,7 +70,7 @@ async function run(){
  const {items}=await api('/process-instances')
  items.sort((a,b)=>b.updated_at.localeCompare(a.updated_at))
  const i=items.find(x=>x.current_step_id===r.matched_step_id)||items[0]
- other=card(`<div class="between"><h2>${icon('flow')}排查进度</h2>${badge(i.status)}</div><h3 class="space">NC-WT-02 · 偏焊异常排查</h3><small>最近相关实例　${esc(i.instance_id)}</small><div class="track">${map(i.visited_path,(_,k)=>`${k?'<i class="done"></i>':''}<span class="${k===i.visited_path.length-1?'current':'done'}"></span>`)}</div><div class="between"><small>当前节点　<b>${esc(i.current_step_id)}</b></small>${btn('查看流程 '+icon('arrow',14),'instance',i.instance_id)}</div>`)
+ other=card(`<div class="between"><h2>${icon('flow')}排查进度</h2>${badge(i.status)}</div><h3 class="space">${esc(r.title)}</h3><small>最近相关实例　${esc(i.instance_id)}</small><div class="track">${map(i.visited_path,(_,k)=>`${k?'<i class="done"></i>':''}<span class="${k===i.visited_path.length-1?'current':'done'}"></span>`)}</div><div class="between"><small>当前节点　<b>${esc(i.current_step_id)}</b></small>${btn('查看流程 '+icon('arrow',14),'instance',i.instance_id)}</div>`)
  }
  const more=r.matches.length>1?card('<h2>其他相关知识</h2>'+map(r.matches.slice(1),p=>btn(esc(p.title),'doc',p.page_id,'item block'))):''
  if(ticket===epoch)box.innerHTML=`<div class="cols"><div class="gap">${a}${ev}${more}</div><div class="gap">${g}${other}</div></div>`
@@ -75,6 +78,7 @@ async function run(){
 async function graphPage(){
  const ticket=epoch,data=await api('/ontology/objects')
  if(ticket!==epoch)return
+ if(!data.items.length){main.innerHTML=head("graph","查看已发布知识及其关联。")+card('<div class="empty">暂无可浏览的知识对象</div>');return}
  graphData=data
  main.innerHTML=head('graph','从一个对象查看直接关联，选择节点继续探索。')+`<div class="cols"><div class="gap">${card('<div class="between"><h2>对象关系</h2>'+tag(graphData.items.length+' 个对象 · '+graphData.relations.length+' 条关系')+'</div><div id="network"></div>')}${card('<h2>对象目录</h2><input class="space" id="filter" placeholder="按名称、类型或编码筛选"><div class="scroll" id="objs"></div>')}</div><div id="detail"></div></div>`
  function list(){const q=$('#filter').value.toLowerCase();$('#objs').innerHTML=map(graphData.items.filter(o=>(o.name+o.object_id+typeNames[o.object_type]).toLowerCase().includes(q)),o=>btn(esc(o.name)+`<small>${esc(o.entity_type||typeNames[o.object_type])} · ${esc(o.object_id)}</small>`,'node',o.object_id,'item block'))||'没有匹配对象'}
@@ -89,7 +93,7 @@ async function detail(id){
  $('#detail').innerHTML=card(`<div class="between"><h2>${esc(o.name)}</h2>${badge(o.status)}</div><small>${esc(o.entity_type||typeNames[o.object_type])} · ${esc(o.object_id)}</small><p class="pad">${esc(o.summary)}</p>${o.evidence_ids.length?btn('查看原文','ev',o.evidence_ids[0]):'合成数据'}<hr><h2>关联对象</h2>${map(n.neighbors,r=>`<div class="item">${btn(esc(r.object.name),'node',r.object.object_id)}<div class="between"><small>${r.direction==='incoming'?'←':'→'} ${esc(relNames[r.relation_type]||r.relation_type)} · ${state[r.review_status]}</small>${r.evidence_ids.length?btn('证据','ev',r.evidence_ids[0]):''}</div></div>`)}`)
 }
 const outcomes={pass:'确认通过',select:'选择分支',miss:'未命中',hit:'命中候选项',uncertain:'暂不确定',measurement:'记录间隙'}
-const definitionPath='/process-definitions/flow-NC-WT-02/versions/NC-WT-02@1.0.0'
+let definitionPath
 // NC-WT-02: pin the six lanes for visual stability across instance updates.
 // All step IDs, transitions and hit bindings come from the versioned definition.
 const checkTitles={
@@ -335,8 +339,8 @@ async function flowPage(){
    <h2 id="stepHeading" tabindex="-1">${esc(stepName(cur))}</h2><p>${esc(n.description)}</p>
    <div class="stepLinks">${map(n.evidence_ids,k=>btn(icon('book',15)+'手册原文','ev',k))}
    ${btn(icon('graph',15)+'关联图谱','node',cur)}</div>
-   ${observationForm(inst,options)}`
- main.innerHTML=head('flow','选择观察结果，预览排查路径。提交后更新当前节点。',btn('刷新','flow','','secondary')+btn('＋ 新建实例','create','','primary'))+
+   ${canObserve()?observationForm(inst,options):tag('只读')}`
+ main.innerHTML=head('flow','选择观察结果，预览排查路径。提交后更新当前节点。',btn('刷新','flow','','secondary')+(canEdit()?btn('＋ 新建实例','create','','primary'):''))+
    `<div class="cols flowLayout"><div class="gap">${card(diagram)}</div>
    <div class="gap" id="progressPanel">${card(info)}${card(t.events.length?timeline(t.events):'<h2>排查记录</h2><p class="sub space">提交首次观察后将在这里显示。</p>')}</div></div>`
  chartState=mountFlowChart(saved)
@@ -374,7 +378,7 @@ function bindObservation(record,options){
    const option=options[choice()]
    const payload=mm?{outcome:'measurement',gap_mm:mm.value.trim(),unit:'mm'}:{outcome:option.outcome,option_id:option.option_id}
    payload.note=note.value.trim()
-   const id=crypto.randomUUID(),error=$('#eventError')
+   const id=requestId(),error=$('#eventError')
    pending=true;error.hidden=true
    for(const el of form.elements)el.disabled=true
    submit.textContent='正在记录…'
@@ -422,21 +426,21 @@ async function reviewPage(id){
  if(page!=='review'||draft!==p)return
  const objs=catalog.items.filter(o=>o.source_page!==p.page_id)
  $('#edit').innerHTML=card(`<div class="between"><h2>${icon('review')}审阅知识页</h2>${badge(p.status)}</div>${p.return_note?`<div class="callout warn space">退回原因　${esc(p.return_note)}</div>`:''}
- <label>标题<input id="title" value="${esc(p.title)}"></label>${p.media?captionEditor(p,suggested.locators):`<label>正文<textarea id="body">${esc(p.body)}</textarea></label>`}
+ <label>标题<input id="title" value="${esc(p.title)}"></label>${p.media?captionEditor(p,suggested.locators):`<label>正文<textarea id="body" ${p.parents?'readonly':''}>${esc(p.body)}</textarea></label>`}
  <div class="filters"><label>责任团队<input id="owner" value="${esc(p.owner)}"></label><label>检索别名<input id="aliases" value="${esc(p.aliases_text)}"></label></div>
- <label>知识空间<input id="spaceName" maxlength="48" value="${esc(p.space||'综合资料')}"></label>
+ <label>知识空间<input id="spaceName" readonly value="${esc(p.space)}"></label>
  ${filters(p.filters)}${entityForm(suggested.items,p)}<label>关联对象 · 取消勾选可移除建议</label>
  <div class="scroll" style="max-height:148px">${map(objs.filter(o=>o.status==='confirmed'&&o.object_id!==p.page_id).sort((a,b)=>Number(p.links.includes(b.object_id))-Number(p.links.includes(a.object_id))),o=>`<label class="check"><input type="checkbox" name="link" value="${esc(o.object_id)}" ${p.links.includes(o.object_id)?'checked':''}>${esc(o.name)}</label>`)}</div>
- <div class="actions">${btn('核实并发布','publish','','primary')}${btn('保存草稿','save','','secondary')}${btn('退回补充','return')}</div>`)
+ <div class="actions">${canPublish()?btn('核实并发布','publish','','primary'):''}${btn('保存草稿','save','','secondary')}${btn('退回补充','return')}</div>`)
  const refs=await Promise.all(p.evidence_ids.slice(0,4).map(k=>api('/admin/evidence/'+k)))
  if(page!=='review'||draft!==p)return
- $('#source').innerHTML=card(`<h2>原始资料</h2><small>${esc(p.source_name||(p.parents?'专题引用':'NC-WT-02'))} · ${p.evidence_ids.length} 个片段</small><div class="scroll">${map(refs,(e,i)=>evCard(e,i).replace('data-do="ev"','data-do="draftEv"'))}</div>${p.media?btn('预览媒体','previewAsset',p.source_hash,'soft sm'):''} ${p.source_hash?btn('下载完整原件','download',p.source_hash):''}`)
+ $('#source').innerHTML=card(`<h2>原始资料</h2><small>${esc(p.source_name||(p.parents?'专题引用':'手册'))} · ${p.evidence_ids.length} 个片段</small><div class="scroll">${map(refs,(e,i)=>evCard(e,i).replace('data-do="ev"','data-do="draftEv"'))}</div>${p.media&&canEdit()?btn('预览媒体','previewAsset',p.source_hash,'soft sm'):''} ${p.source_hash&&canEdit()?btn('下载完整原件','download',p.source_hash):''}`)
 }
 async function save(action){
  const pid=draft.page_id,path='/admin/pages/'+pid
  let note
  if(action==='return'){note=prompt('请填写退回原因');if(!note?.trim())return}
- if(action==='publish'&&!confirm('确认已核对原文、适用范围及关联对象，并发布到本机演示空间？'))return
+ if(action==='publish'&&!confirm('确认已核对原文、适用范围及关联对象，并发布到当前空间？'))return
  if(draft.media&&Array.from(document.querySelectorAll('.captionText')).some(e=>!e.value.trim()))return say('请填写每段媒体说明')
  const d=await api(path,{revision:draft.revision,space:$('#spaceName').value,entities:Array.from(document.querySelectorAll('[name=entity]:checked'),x=>+x.value),title:$('#title').value,body:draft.media?Array.from(document.querySelectorAll('.captionText'),e=>e.value.trim()).join('\n'):$('#body').value,owner:$('#owner').value,aliases_text:$('#aliases').value,filters:readFilters(),links:Array.from(document.querySelectorAll('[name=link]:checked'),x=>x.value)},'PUT')
  draft=d
@@ -445,7 +449,7 @@ async function save(action){
 }
 async function managePage(){
  const {versions}=await api('/admin/history'),{items}=await api('/knowledge/pages')
- main.innerHTML=head('manage','发布、修订与撤回记录保留在本机。内置手册为只读样例。',btn('导入与审核','review','','primary'))+card(`<h2>已发布知识 ${tag(items.length)}</h2>${map(items,p=>`<div class="item between"><div>${btn(esc(p.title),'doc',p.page_id)}<small>v${esc(p.version)} · ${esc(p.owner)} · ${esc(p.space||(p.page_id==='NC-WT-02'?'制造工艺':'综合资料'))} · ${esc(p.scope)}</small></div><div class="row">${p.page_id==='NC-WT-02'?tag('样例'):btn('修订','revise',p.page_id,'secondary sm')+btn('撤回','withdraw',p.page_id,'danger sm')}</div></div>`)}`)+`<div class="space">${card('<h2>版本历史</h2>'+map(versions,p=>`<div class="item between"><div>${esc(p.title)} · v${esc(p.version)}<small>${time(p.updated_at)} · ${esc(p.page_id)}</small></div><div class="row">${btn('查看','version',p.page_id+'@'+p.version)}${p.page_id==='NC-WT-02'?'':btn('恢复为草稿','restore',p.page_id+'@'+p.version)}</div></div>`))}</div>`
+ main.innerHTML=head('manage','查看当前空间已发布资料和历史版本。',btn('导入与审核','review','','primary'))+card(`<h2>已发布知识 ${tag(items.length)}</h2>${map(items,p=>`<div class="item between"><div>${btn(esc(p.title),'doc',p.page_id)}<small>v${esc(p.version)} · ${esc(p.owner)} · ${esc(p.space)} · ${esc(p.scope)}</small></div><div class="row">${p.readonly?tag('样例'):btn('修订','revise',p.page_id,'secondary sm')+btn('撤回','withdraw',p.page_id,'danger sm')}</div></div>`)}`)+`<div class="space">${card('<h2>版本历史</h2>'+map(versions,p=>`<div class="item between"><div>${esc(p.title)} · v${esc(p.version)}<small>${time(p.updated_at)} · ${esc(p.page_id)}</small></div><div class="row">${btn('查看','version',p.page_id+'@'+p.version)}${p.readonly?'':btn('恢复为草稿','restore',p.page_id+'@'+p.version)}</div></div>`))}</div>`
 }
 async function historyPage(){
  const {audit}=await api('/admin/history')
@@ -454,21 +458,23 @@ async function historyPage(){
  $('#auditFilter').oninput=draw;draw()
 }
 async function apiPage(){
- const tests=[['/knowledge/query',{query:question,context:scope,query_types:['procedure','root_cause'],include_graph:true}],['/ontology/objects/A1_02/neighbors?depth=2'],[definitionPath],['/process-instances'],['/ontology/actions'],['/agent-memory/query-references/'+lastRef],['/knowledge/search',labInput||{query:question,context:scope,mode:'answer',keyword:55,rerank:true}]]
- main.innerHTML=head('api','使用本机控制台身份发起真实请求。外部应用可使用独立的 Bearer 令牌。')+`<div class="cols equal">${card(`<h2>请求</h2><select class="listselect" id="preset">${map(['知识检索','两层邻接关系','流程定义','实例列表','Action 描述','查询引用','调试检索'],(x,i)=>`<option value="${i}">${x}</option>`)}</select><label id="method"></label><input id="path"><textarea id="json" class="code space"></textarea><div class="actions">${btn('发送请求','send','','primary')}</div>`)}${card(`<div class="between"><h2 id="http">响应</h2>${btn('复制 JSON','copy')}</div><pre id="output">等待请求</pre>`)}</div>`
+ const tests=[['/knowledge/query',{query:question||'请输入检索问题',context:scope,include_graph:true}],['/ontology/objects'],[definitionPath||'/knowledge/pages'],['/process-instances'],['/ontology/actions'],['/agent-memory/query-references/'+lastRef],['/knowledge/search',labInput||{query:question,context:scope,mode:'answer',keyword:55,rerank:true}]]
+ main.innerHTML=head('api','使用本机控制台身份发起真实请求。外部应用可使用独立的 Bearer 令牌。')+`<div class="cols equal">${card(`<h2>请求</h2><select class="listselect" id="preset">${map(['知识检索','对象列表',definitionPath?'流程定义':'知识页列表','实例列表','Action 描述','查询引用','调试检索'],(x,i)=>`<option value="${i}">${x}</option>`)}</select><label id="method"></label><input id="path"><textarea id="json" class="code space"></textarea><div class="actions">${btn('发送请求','send','','primary')}</div>`)}${card(`<div class="between"><h2 id="http">响应</h2>${btn('复制 JSON','copy')}</div><pre id="output">等待请求</pre>`)}</div>`
  $('#preset').onchange=()=>{const [path,data]=tests[$('#preset').value];$('#path').value=path;$('#method').textContent=(data?'POST':'GET')+' /api/v1';$('#json').hidden=!data;$('#json').value=JSON.stringify(data,null,2)||''}
  $('#preset').onchange()
 }
-const pages={...studioPages,search:searchPage,graph:graphPage,flow:flowPage,review:reviewPage,manage:managePage,history:historyPage,api:apiPage}
+const pages={spaces:spacesPage,...studioPages,search:searchPage,graph:graphPage,flow:flowPage,review:reviewPage,manage:managePage,history:historyPage,api:apiPage}
 async function go(p){
+ if(!authorizedPages.includes(p))p=currentSpace?'search':'spaces'
  page=p;epoch++;window.scrollTo(0,0)
  history.replaceState(null,'',location.pathname+(p==='search'?'':'#'+p))
  $('#rail').classList.remove('open');$('#crumb').textContent=names[p]
- $('#nav').innerHTML=map([['知识消费','search','graph','flow'],['知识生产','review','library'],['知识治理','manage','quality','usage','history'],['开发者','studio','api']],([group,...keys])=>`<div class="group">${group}</div>`+map(keys,k=>btn(icon(k,19)+names[k],k,'',page===k?'active':'')))
+ $('#nav').innerHTML=map([['知识消费','search','graph','flow'],['知识生产','review','library'],['知识治理','manage','quality','usage','history'],['开发者','studio','api'],['平台管理','spaces']].map(([g,...keys])=>[g,...keys.filter(k=>authorizedPages.includes(k))]).filter(group=>group.length>1),([group,...keys])=>`<div class="group">${group}</div>`+map(keys,k=>btn(icon(k,19)+names[k],k,'',page===k?'active':'')))
  main.innerHTML='<div class="empty">读取中…</div>'
  await pages[p]()
 }
 async function act(a,v){
+ if(Object.hasOwn(spaceActions,a))return spaceActions[a](v)
  if(Object.hasOwn(studioActions,a))return studioActions[a](v)
  if(a==='close')return modal.close()
  if(a==='menu')return $('#rail').classList.toggle('open')
@@ -476,18 +482,23 @@ async function act(a,v){
  if(a==='reset'){scope={};return go('search')}
  if(a==='query'){$('#q').value=v;return run()}
  if(a==='ev'||a==='draftEv'){
- const e=await api((a==='ev'?'/knowledge/evidence/':'/admin/evidence/')+v)
+ const sid=a==='ev'&&page==='studio'?activeTrace?.hits.find(h=>h.evidence_id===v)?.space_id:null
+ const e=await api((a==='ev'?'/knowledge/evidence/':'/admin/evidence/')+v,null,'GET',sid)
  return show('原文证据',`<b>${esc(e.source_id)}</b><p class="sub">${esc(e.locator)} · ${esc(e.source_version)}</p><hr>${e.corrected_from?tag('人工校对','green'):''}<p class="doc">${esc(e.excerpt)}</p><hr><small>${esc(e.content_hash)}</small>`)
  }
  if(a==='doc'||a==='version'){
  const p=await api((a==='doc'?'/knowledge/pages/':'/admin/versions/')+v)
- return show(p.title,`<small>v${esc(p.version)} · ${esc(p.owner)} · ${esc(p.space||(p.page_id==='NC-WT-02'?'制造工艺':'综合资料'))} · ${esc(p.scope)}</small><hr><p class="doc">${esc(p.body)}</p><hr>${p.media?btn('预览媒体','previewAsset',p.source_hash,'soft sm'):''} ${p.source_hash?btn('下载原件','download',p.source_hash):''}<div class="scroll">${map(p.evidence_ids,id=>btn(esc(id),'draftEv',id,'item block'))}</div>`)
+ return show(p.title,`<small>v${esc(p.version)} · ${esc(p.owner)} · ${esc(p.space)} · ${esc(p.scope)}</small><hr><p class="doc">${esc(p.body)}</p><hr>${p.media&&canEdit()?btn('预览媒体','previewAsset',p.source_hash,'soft sm'):''} ${p.source_hash&&canEdit()?btn('下载原件','download',p.source_hash):''}<div class="scroll">${map(p.evidence_ids,id=>btn(esc(id),a==='doc'?'ev':'draftEv',id,'item block'))}</div>`)
  }
  if(a==='ref'){
  const r=await api('/agent-memory/query-references/'+v)
  return show('已保存的查询引用',`<b>${esc(v)}</b><p class="sub">仅当前应用可读 · 来源版本变更后失效</p><pre>${esc(JSON.stringify(r,null,2))}</pre>${btn('复制引用 ID','copyId',v,'primary')}`)
  }
  if(a==='copyId'){await navigator.clipboard.writeText(v);modal.close();return say('已复制')}
+ if(a==='node'&&page==='studio'){
+   const sid=activeTrace?.hits.find(h=>h.objects.includes(v))?.space_id||activeTrace?.relations.find(r=>[r.source_id,r.target_id].includes(v))?.space_id
+   if(sid&&sid!==currentSpace.id){sessionStorage.setItem('knowhub.focus',v);return switchSpace(sid,'#graph')}
+ }
  if(a==='node'){focusId=v;if(page==='graph'){window.scrollTo(0,0);return detail(v)}return go('graph')}
  if(a==='instance'){instanceId=v;return go('flow')}
  if(a==='step'){
@@ -513,7 +524,7 @@ async function act(a,v){
  }
  if(a==='create'){
  const ticket=epoch
- const r=await api('/process-instances',{process_id:flow.process_id,process_version:flow.version_id,context:{factory_id:'F-DEMO',equipment_id:'eq-demo-01'},idempotency_key:crypto.randomUUID()})
+ const r=await api('/process-instances',{process_id:flow.process_id,process_version:flow.version_id,context:{},idempotency_key:requestId()})
  if(ticket===epoch)return act('instance',r.instance_id)
  }
  if(a==='draft')return reviewPage(v)
@@ -538,7 +549,7 @@ async function act(a,v){
  const path=$('#path').value
  if(!/^\/(knowledge|ontology|process-definitions|process-instances|agent-memory)\//.test(path)&&path!=='/process-instances')throw Error('请选择知识或流程接口')
  if(data&&!['/knowledge/query','/knowledge/search'].includes(path))throw Error('仅允许调用查询接口')
- const r=await fetch('/api/v1'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
+ const r=await fetch('/api/v1'+path,{method:data?'POST':'GET',headers:{...spaceHeader(),'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
  $('#http').textContent='HTTP '+r.status
  $('#output').textContent=JSON.stringify(await r.json(),null,2);return
  }
@@ -553,7 +564,5 @@ document.addEventListener('click',async e=>{
  try{await act(b.dataset.do,b.dataset.v)}catch(error){say(error.message)}finally{b.disabled=false}
 })
 document.addEventListener('keydown',e=>{const target=e.target.closest('.node');if(target&&['Enter',' '].includes(e.key)){e.preventDefault();target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}})
-$('#recent').innerHTML=icon('history')+' 审计记录';$('#recent').dataset.do='history'
 $('#menu').innerHTML=icon('menu');$('#menu').dataset.do='menu'
-window.addEventListener('hashchange',()=>go(Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'search').catch(e=>say(e.message)))
-go(Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'search').catch(e=>{main.innerHTML=card(esc(e.message)+' · 请刷新重试')})
+boot().catch(e=>{main.innerHTML=card(esc(e.message)+' · 请刷新重试')})
