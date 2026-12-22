@@ -134,7 +134,9 @@ class Spaces(unittest.TestCase):
             'relationship_types':[{'id':'APPLIES_TO','source_type':'Inspection','target_type':'Inspection'}],
             'interfaces':[{'id':'inspection.lookup','object_type':'Inspection','mode':'query'}],
             'actions':[{'id':'request_review','label':'请求人工复核','execution_mode':'external'}],
-            'processes':[{'id':'incoming-inspection','steps':[{'id':'start'},{'id':'review'}]}],
+            'processes':[{'id':'incoming-inspection','entry_step_id':'start',
+                          'steps':[{'id':'start','type':'task'},{'id':'review','type':'end'}],
+                          'edges':[{'source':'start','target':'review','outcome':'accept'}]}],
             'rules':[{'id':'material-check','input_key':'material_type','evidence_ids':['ev-sample']}],
             'test_cases':[{'id':'case-001','query':'检验项如何确认？'}],
         }
@@ -157,3 +159,37 @@ class Spaces(unittest.TestCase):
         self.assertEqual(self.request('/admin/domain-packages',space=s)['item']['version'],'1.1.0')
         bad=dict(package,version='2.0.0',actions=[{'id':'execute','script':'danger'}])
         self.request('/admin/domain-packages/preview',{'package':bad},s,status=422)
+
+    def test_package_process_definition_runtime_and_snapshot(self):
+        s=self.create('流程运行时')
+        package={'package_id':'generic-process','version':'1.0.0','name':'通用流程',
+                 'processes':[{'id':'review-flow','entry_step_id':'start',
+                               'steps':[{'id':'start','type':'task'},
+                                        {'id':'finish','type':'end'},
+                                        {'id':'reject','type':'end'}],
+                               'edges':[{'source':'start','target':'finish','outcome':'decide','option_id':'approve'},
+                                        {'source':'start','target':'reject','outcome':'decide','option_id':'reject'}]}]}
+        self.request('/admin/domain-packages',{'package':package},s,status=201)
+        listed=self.request('/process-definitions',space=s)['items']
+        self.assertEqual(len(listed),1)
+        definition=listed[0]
+        self.assertEqual(definition['process_id'],'review-flow')
+        self.assertEqual(self.request('/process-definitions/review-flow/versions/review-flow%401.0.0',space=s),definition)
+        created=self.request('/process-instances',{'process_id':'review-flow','process_version':'review-flow@1.0.0',
+                            'context':{},'idempotency_key':'create-review'},s,status=201)
+        self.assertEqual(created['current_step_id'],'start')
+        self.assertEqual(created['process_definition']['version_id'],'review-flow@1.0.0')
+        updated=dict(package,version='1.1.0',
+                     processes=[dict(package['processes'][0],version='1.0.1')])
+        self.request('/admin/domain-packages',{'package':updated,'expected_current_version':'1.0.0'},s,status=200)
+        self.assertEqual(len(self.request('/process-definitions',space=s)['items']),1)
+        transitioned=self.request('/process-instances/'+created['instance_id']+'/transition',
+                    {'event_id':'approve-1','idempotency_key':'approve-1','step_id':'start',
+                     'source_system':'knowhub-local-ui','event_time':'2026-12-22T12:00:00Z',
+                     'expected_state_version':1,'payload':{'outcome':'decide','option_id':'approve'}},s,status=200)
+        self.assertEqual(transitioned['current_step_id'],'finish')
+        self.assertEqual(transitioned['status'],'completed')
+        self.assertEqual(transitioned['process_version'],'review-flow@1.0.0')
+        invalid=dict(package,processes=[{'id':'broken','entry_step_id':'missing',
+                         'steps':[{'id':'lonely','type':'end'}],'edges':[]}])
+        self.request('/admin/domain-packages/preview',{'package':invalid},s,status=422)

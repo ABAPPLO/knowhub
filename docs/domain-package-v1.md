@@ -27,14 +27,21 @@
   "relationship_types": [{"id": "APPLIES_TO", "source_type": "Inspection", "target_type": "Inspection"}],
   "interfaces": [{"id": "inspection.lookup", "object_type": "Inspection", "mode": "query"}],
   "actions": [{"id": "request_review", "label": "请求人工复核", "execution_mode": "external"}],
-  "processes": [],
+  "processes": [{
+    "id": "incoming-inspection",
+    "entry_step_id": "start",
+    "steps": [{"id": "start", "type": "task"}, {"id": "finish", "type": "end"}],
+    "edges": [{"source": "start", "target": "finish", "outcome": "approve"}]
+  }],
   "rules": [],
   "test_cases": []
 }
 ```
 
-每项定义必须有稳定且唯一的 `id`。关系端点和接口对象类型会做引用检查。规则、流程和题集目前保存为声明式定义，后续迭代再连接到运行时流程、规则求值与检索评测。KnowHub 不执行 Action。已导入包不会改变已有流程实例，也不会自动把包内定义作为查询规则。
+每项定义必须有稳定且唯一的 `id`。关系端点和接口对象类型会做引用检查。流程步骤使用 `id`，入口由 `entry_step_id` 指定，连线需提供 `source`、`target` 和 `outcome`，结束步骤标记 `type: end` 或 `end: true`。流程版本可单独指定，缺省使用领域包版本。导入时会校验引用、可达性、出口和结束节点，并拒绝脚本或执行代码。
+
+`GET /process-definitions` 列出空间配置中的流程和当前领域包流程，按流程 ID 与版本去重。`GET /process-definitions/{process_id}/versions/{version_id}` 读取单个定义。创建实例时使用 `process_id` 和 `process_version` 选择流程。实例保存定义快照，后续包升级不会更改已有实例的推进路径。提交事件时以当前步骤的 `outcome` 及可选 `option_id` 选择连线，进入结束步骤后状态变为 `completed`。KnowHub 不执行 Action。
 
 ## 当前边界
 
-P1 首步交付了结构校验、依赖检查、版本差异预览、乐观并发保护、原子保存和审计记录。可视化编辑、导入包依赖锁定、撤销历史、流程定义激活以及跨空间复用尚未实现。JSON 包保存完整定义快照，发布语义由调用方显式完成。
+P1 已交付结构校验、依赖检查、版本差异预览、乐观并发保护、原子保存、审计记录和声明式流程运行时接入。可视化编辑、导入包依赖锁定、撤销历史、流程定义激活以及跨空间复用尚未实现。JSON 包保存完整定义快照，发布语义由调用方显式完成。

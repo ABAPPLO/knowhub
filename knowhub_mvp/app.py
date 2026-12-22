@@ -41,6 +41,21 @@ class Store(spaces.Storage):
     def actions(self):
         return self.get('config','actions')
 
+    def process_definitions(self):
+        definitions = []
+        if self.flow:
+            definitions.append(dict(self.flow, definition_source='space_config'))
+        package = self.get('config','domain_package') or {}
+        definitions.extend(package.get('processes', []))
+        unique = {}
+        for definition in definitions:
+            unique.setdefault((definition.get('process_id'), definition.get('version_id')), definition)
+        return list(unique.values())
+
+    def process_definition(self, process_id, version_id):
+        return next((p for p in self.process_definitions()
+                     if p.get('process_id') == process_id and p.get('version_id') == version_id), None)
+
     def relation(self,src,kind,dst,eids,status='confirmed'):
         key = 'rel-'+fingerprint([src,kind,dst])[-16:]
         self.put('rel',key,dict(relation_id=key,source_id=src,target_id=dst,relation_type=kind,
@@ -78,11 +93,13 @@ class Store(spaces.Storage):
 def initial(flow,ctx,iid):
     return dict(instance_id=iid,process_id=flow['process_id'],process_version=flow['version_id'],state_version=1,
                 current_step_id=flow['entry_step_id'],visited_path=[flow['entry_step_id']],context=ctx,status='in_progress',
-                updated_at=now(),pending_rule_id=None,production_eligible=False)
+                updated_at=now(),pending_rule_id=None,process_definition=flow,production_eligible=False)
 
 
 def advance(db,inst,d):
-    flow = db.flow
+    flow = inst.get('process_definition') or db.process_definition(inst['process_id'], inst['process_version']) or db.flow
+    require(flow and flow.get('process_id') == inst['process_id'] and flow.get('version_id') == inst['process_version'],
+            '流程定义快照不存在','unknown_process',404)
     cur = inst['current_step_id']
     iid = inst['instance_id']
     require(type(d.get('expected_state_version')) is int and d['expected_state_version']==inst['state_version'],
@@ -101,14 +118,20 @@ def advance(db,inst,d):
         inst['evidence_ids']=rule['evidence_ids']
     elif op=='uncertain':
         inst['status']='awaiting_input'
-    elif op=='hit' and cur in flow['hit_bindings']:
+    elif op=='hit' and cur in flow.get('hit_bindings',{}):
         binding = flow['hit_bindings'][cur]
         inst.update(status='awaiting_input',pending_rule_id=binding['rule_id'],candidate_cause_ids=[binding['candidate_id']])
     else:
         edge = next((e for e in flow['edges'] if e['source']==cur and e['outcome']==op and e.get('option_id')==payload.get('option_id')),None)
         require(edge,'当前节点不接受该结果','invalid_transition')
         target = edge['target']
-        inst.update(current_step_id=target,status='awaiting_human_review' if target==flow['escalate_step_id'] else 'in_progress')
+        end_steps = set(flow.get('end_step_ids', []))
+        if not end_steps:
+            end_steps = {n['id'] for n in flow.get('nodes', flow.get('steps', []))
+                         if n.get('type') == 'end' or n.get('end') is True}
+        status = ('completed' if target in end_steps else
+                  'awaiting_human_review' if target == flow.get('escalate_step_id') else 'in_progress')
+        inst.update(current_step_id=target,status=status)
         inst['visited_path'].append(target)
     inst.update(state_version=inst['state_version']+1,updated_at=now())
     event = {k:d[k] for k in ('event_id','idempotency_key','step_id','source_system','event_time','payload','expected_state_version')}
@@ -411,19 +434,23 @@ def route(db,m,path,d,q):
         for key,version in ref['versions'].items():
             require((db.get('obj',key) or {}).get('version_id')==version,'引用来源已撤回或已更新','stale_reference',410)
         return 200,ref
-    flow = db.flow
-    if not flow:
-        if get and path=='/process-instances':
-            return 200,dict(items=[])
-        raise Problem(404,'not_found','当前空间没有对应流程或事件')
-    if get and path==f"/process-definitions/{flow['process_id']}/versions/{flow['version_id']}":
-        return 200,flow
+    definitions = db.process_definitions()
+    if get and path == '/process-definitions':
+        return 200,dict(items=definitions)
+    definition_match = re.fullmatch('/process-definitions/([^/]+)/versions/([^/]+)', path)
+    if get and definition_match:
+        process_id, version_id = map(unquote, definition_match.groups())
+        definition = db.process_definition(process_id, version_id)
+        if definition:
+            return 200,definition
+        raise Problem(404,'not_found','找不到指定流程版本')
     if path=='/process-instances':
         if get:
             return 200,dict(items=list(db.items('instance').values()))
         if post:
             def create():
-                require(d.get('process_id')==flow['process_id'] and d.get('process_version')==flow['version_id'],'找不到指定版本','unknown_process',404)
+                flow = db.process_definition(text(d.get('process_id'),80),text(d.get('process_version'),100))
+                require(flow is not None,'找不到指定版本','unknown_process',404)
                 ctx=d.get('context')
                 require(isinstance(ctx,dict))
                 if ctx.get('alarm_event_id'):

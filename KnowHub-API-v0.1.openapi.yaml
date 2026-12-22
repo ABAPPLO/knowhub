@@ -225,6 +225,21 @@ paths:
                 $ref: '#/components/schemas/Evidence'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /process-definitions:
+    get:
+      operationId: listProcessDefinitions
+      summary: 列出当前空间可用的流程定义
+      responses:
+        '200':
+          description: 流程定义列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ProcessDefinition'}
   /process-definitions/{process_id}/versions/{version_id}:
     get:
       operationId: getProcessDefinition
@@ -620,6 +635,7 @@ components:
       type: object
       required: [process_id, version_id, entry_step_id, nodes, edges]
       properties:
+        id: {type: string, description: Domain-package process identifier when package-sourced}
         process_id: {type: string}
         version_id: {type: string}
         entry_step_id: {type: string}
@@ -629,6 +645,10 @@ components:
         edges:
           type: array
           items: {type: object, additionalProperties: true}
+        end_step_ids:
+          type: array
+          items: {type: string}
+        definition_source: {type: string, enum: [domain_package, space_config]}
         hit_bindings:
           type: object
           additionalProperties: true
