@@ -193,3 +193,16 @@ class Spaces(unittest.TestCase):
         invalid=dict(package,processes=[{'id':'broken','entry_step_id':'missing',
                          'steps':[{'id':'lonely','type':'end'}],'edges':[]}])
         self.request('/admin/domain-packages/preview',{'package':invalid},s,status=422)
+        ambiguous=dict(package,processes=[{'id':'ambiguous','entry_step_id':'start',
+                         'steps':[{'id':'start','type':'task'}, {'id':'first','type':'end'},
+                                  {'id':'second','type':'end'}],
+                         'edges':[{'source':'start','target':'first','outcome':'approve'},
+                                  {'source':'start','target':'second','outcome':'approve'}]}])
+        self.request('/admin/domain-packages/preview',{'package':ambiguous},s,status=422)
+        non_terminal=dict(package,processes=[{'id':'non-terminal','entry_step_id':'start',
+                              'steps':[{'id':'start','type':'task'}, {'id':'finish','type':'end'},
+                                       {'id':'after','type':'task'}, {'id':'done','type':'end'}],
+                              'edges':[{'source':'start','target':'finish','outcome':'approve'},
+                                       {'source':'finish','target':'after','outcome':'continue'},
+                                       {'source':'after','target':'done','outcome':'finish'}]}])
+        self.request('/admin/domain-packages/preview',{'package':non_terminal},s,status=422)

@@ -44,7 +44,7 @@ def validate_process(item, package_version):
         normalized_steps.append(dict(step, id=sid))
     entry = text(item.get('entry_step_id'), 80)
     require(entry in ids, '流程入口步骤不存在')
-    normalized_edges, edge_keys = [], set()
+    normalized_edges, edge_keys, transition_keys = [], set(), set()
     adjacency = {sid: [] for sid in ids}
     for edge in edges:
         require(isinstance(edge, dict), '流程边必须是对象')
@@ -54,14 +54,19 @@ def validate_process(item, package_version):
         outcome = edge.get('outcome')
         require(isinstance(outcome, str) and 0 < len(outcome) <= 80, '流程边必须声明结果')
         option_id = edge.get('option_id')
-        require(option_id is None or (isinstance(option_id, str) and len(option_id) <= 80), '流程边选项无效')
+        require(option_id is None or (isinstance(option_id, str) and 0 < len(option_id) <= 80), '流程边选项无效')
         key = (source, target, outcome, option_id)
         require(key not in edge_keys, '流程边重复')
         edge_keys.add(key)
+        transition_key = (source, outcome, option_id)
+        require(transition_key not in transition_keys,
+                f'步骤 {source} 的结果 {outcome} 和选项 {option_id or "(未指定)"} 对应多个目标')
+        transition_keys.add(transition_key)
         adjacency[source].append(target)
         normalized_edges.append(dict(edge, source=source, target=target))
     ends = {s['id'] for s in normalized_steps if s.get('type') == 'end' or s.get('end') is True}
     require(ends, '流程至少需要一个结束步骤')
+    require(not any(adjacency[sid] for sid in ends), '结束步骤不能继续连接到其他步骤')
     require(all(adjacency[sid] or sid in ends for sid in ids), '非结束步骤必须至少有一条出边')
     reached, queue = set(), [entry]
     while queue:

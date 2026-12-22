@@ -38,7 +38,7 @@
 }
 ```
 
-每项定义必须有稳定且唯一的 `id`。关系端点和接口对象类型会做引用检查。流程步骤使用 `id`，入口由 `entry_step_id` 指定，连线需提供 `source`、`target` 和 `outcome`，结束步骤标记 `type: end` 或 `end: true`。流程版本可单独指定，缺省使用领域包版本。导入时会校验引用、可达性、出口和结束节点，并拒绝脚本或执行代码。
+每项定义必须有稳定且唯一的 `id`。关系端点和接口对象类型会做引用检查。流程步骤使用 `id`，入口由 `entry_step_id` 指定，连线需提供 `source`、`target` 和 `outcome`，结束步骤标记 `type: end` 或 `end: true`。流程版本可单独指定，缺省使用领域包版本。导入时会校验引用、可达性、出口和结束节点。相同步骤上的结果与选项只能指向一个目标，结束步骤不能有出边，避免事件转移出现歧义。流程定义也会拒绝脚本或执行代码。
 
 `GET /process-definitions` 列出空间配置中的流程和当前领域包流程，按流程 ID 与版本去重。`GET /process-definitions/{process_id}/versions/{version_id}` 读取单个定义。创建实例时使用 `process_id` 和 `process_version` 选择流程。实例保存定义快照，后续包升级不会更改已有实例的推进路径。提交事件时以当前步骤的 `outcome` 及可选 `option_id` 选择连线，进入结束步骤后状态变为 `completed`。KnowHub 不执行 Action。
 
