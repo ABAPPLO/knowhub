@@ -124,3 +124,36 @@ class Spaces(unittest.TestCase):
         self.assertEqual(new['evidence'][0]['source_version'],new['version_id'])
         self.request('/agent-memory/query-references/'+r['query_reference_id'],space=a,status=410)
         self.request('/knowledge/evidence/'+x['evidence_ids'][0],space=a,status=404)
+
+    def test_domain_package_preview_import_and_version_guard(self):
+        s=self.create('QMS资料')
+        package={
+            'package_id':'qms-quality','version':'1.0.0','name':'质量知识模型',
+            'fields':[{'id':'material_type','label':'材料类型','type':'enum','options':['A','B']}],
+            'object_types':[{'id':'Inspection','label':'检验项'}],
+            'relationship_types':[{'id':'APPLIES_TO','source_type':'Inspection','target_type':'Inspection'}],
+            'interfaces':[{'id':'inspection.lookup','object_type':'Inspection','mode':'query'}],
+            'actions':[{'id':'request_review','label':'请求人工复核','execution_mode':'external'}],
+            'processes':[{'id':'incoming-inspection','steps':[{'id':'start'},{'id':'review'}]}],
+            'rules':[{'id':'material-check','input_key':'material_type','evidence_ids':['ev-sample']}],
+            'test_cases':[{'id':'case-001','query':'检验项如何确认？'}],
+        }
+        preview=self.request('/admin/domain-packages/preview',{'package':package},s)
+        self.assertTrue(preview['valid'])
+        self.assertEqual(preview['preview']['sections']['object_types']['added'],['Inspection'])
+        self.assertIsNone(self.request('/admin/domain-packages',space=s)['item'])
+        imported=self.request('/admin/domain-packages',{'package':package},s,status=201)['item']
+        self.assertEqual(imported['version'],'1.0.0')
+        self.assertEqual(self.request('/admin/domain-packages',space=s)['item']['package_id'],'qms-quality')
+        changed=dict(package,version='1.1.0',description='更新')
+        self.request('/admin/domain-packages',{'package':changed},s,status=409)
+        editor=self.request('/admin/identities',dict(name='编辑者',kind='user',grants={s:'editor'}),status=201)
+        publisher=self.request('/admin/identities',dict(name='发布者',kind='user',grants={s:'publisher'}),status=201)
+        self.request('/admin/domain-packages',{'package':changed,'expected_current_version':'1.0.0'},s,
+                     editor['token'],403)
+        self.request('/admin/domain-packages',space=s,token=editor['token'],status=200,method='GET')
+        self.request('/admin/domain-packages',{'package':changed,'expected_current_version':'1.0.0'},s,
+                     publisher['token'],200)
+        self.assertEqual(self.request('/admin/domain-packages',space=s)['item']['version'],'1.1.0')
+        bad=dict(package,version='2.0.0',actions=[{'id':'execute','script':'danger'}])
+        self.request('/admin/domain-packages/preview',{'package':bad},s,status=422)

@@ -11,6 +11,76 @@ servers:
 security:
   - groupGateway: []
 paths:
+  /admin/domain-packages:
+    get:
+      operationId: getDomainPackage
+      summary: 读取当前空间已导入的领域包
+      responses:
+        '200':
+          description: 未导入时 item 为 null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item]
+                properties:
+                  item:
+                    oneOf:
+                      - {$ref: '#/components/schemas/DomainPackage'}
+                      - {type: 'null'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: importDomainPackage
+      summary: 原子导入领域包快照
+      description: 更新时 expected_current_version 用于乐观并发保护。领域包中的 Action 仅是描述，KnowHub 不执行。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [package]
+              properties:
+                package: {$ref: '#/components/schemas/DomainPackageInput'}
+                expected_current_version: {type: string}
+      responses:
+        '200': {description: 领域包已更新}
+        '201': {description: 领域包已导入}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422':
+          description: 定义或引用校验失败
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /admin/domain-packages/preview:
+    post:
+      operationId: previewDomainPackage
+      summary: 校验并预览领域包差异
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [package]
+              properties:
+                package: {$ref: '#/components/schemas/DomainPackageInput'}
+      responses:
+        '200':
+          description: 校验通过并返回按定义类别分组的差异
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [valid, preview]
+                properties:
+                  valid: {type: boolean, const: true}
+                  preview: {type: object}
+        '422':
+          description: 定义或引用校验失败
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /ingestion/alarms:
     post:
       operationId: ingestAlarmEvent
@@ -630,6 +700,40 @@ components:
         evidence_ids:
           type: array
           items: {type: string}
+    DomainPackageInput:
+      type: object
+      required: [package_id, version, name]
+      properties:
+        package_id: {type: string, pattern: '^[A-Za-z][A-Za-z0-9_.-]{0,79}$'}
+        version: {type: string, pattern: '^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?$'}
+        name: {type: string, maxLength: 120}
+        description: {type: string, maxLength: 2000}
+        fields: {$ref: '#/components/schemas/DomainDefinitionList'}
+        object_types: {$ref: '#/components/schemas/DomainDefinitionList'}
+        relationship_types: {$ref: '#/components/schemas/DomainDefinitionList'}
+        interfaces: {$ref: '#/components/schemas/DomainDefinitionList'}
+        actions: {$ref: '#/components/schemas/DomainDefinitionList'}
+        processes: {$ref: '#/components/schemas/DomainDefinitionList'}
+        rules: {$ref: '#/components/schemas/DomainDefinitionList'}
+        test_cases: {$ref: '#/components/schemas/DomainDefinitionList'}
+      additionalProperties: false
+    DomainPackage:
+      allOf:
+        - {$ref: '#/components/schemas/DomainPackageInput'}
+        - type: object
+          required: [schema_version, fingerprint]
+          properties:
+            schema_version: {type: string, const: '1.0'}
+            fingerprint: {type: string}
+    DomainDefinitionList:
+      type: array
+      maxItems: 500
+      items:
+        type: object
+        required: [id]
+        properties:
+          id: {type: string, pattern: '^[A-Za-z][A-Za-z0-9_.-]{0,79}$'}
+        additionalProperties: true
     Error:
       type: object
       required: [error]

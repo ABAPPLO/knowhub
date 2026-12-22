@@ -17,6 +17,7 @@ import time
 from common import now, new, dump, Problem, require, text, exists, fingerprint
 import studio
 import assets
+import domain_packages
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.getenv('KNOWHUB_DATA_DIR', Path.home() / '.knowhub'))
@@ -344,6 +345,27 @@ def route(db,m,path,d,q):
     get = m=='GET'
     post = m=='POST'
     if path.startswith('/admin/'):
+        if path == '/admin/domain-packages':
+            if m == 'GET':
+                return 200, dict(item=db.get('config','domain_package'))
+            package = domain_packages.validate_package(d.get('package'))
+            current = db.get('config','domain_package')
+            if current:
+                require(package['package_id'] == current['package_id'], '当前空间已有其他领域包，请先显式移除')
+                require(d.get('expected_current_version') == current['version'],
+                        '领域包版本已变化，请刷新预览后重试','version_conflict',409,
+                        current_version=current['version'])
+                require(package['version'] != current['version'] or package['fingerprint'] == current['fingerprint'],
+                        '内容变化时必须递增领域包版本')
+            db.put('config','domain_package',package)
+            db.audit('导入领域包',package['package_id'],package['version'])
+            return 201 if not current else 200, dict(item=package)
+        if path == '/admin/domain-packages/preview' and m == 'POST':
+            package = domain_packages.validate_package(d.get('package'))
+            current = db.get('config','domain_package')
+            if current:
+                require(package['package_id'] == current['package_id'], '当前空间已有其他领域包，请先显式移除')
+            return 200, dict(valid=True, preview=domain_packages.preview(package,current))
         if path.startswith('/admin/studio/'):
             return studio.manage(db,m,path.removeprefix('/admin/studio/'),d,save_ref)
         if path.startswith('/admin/assets/'):

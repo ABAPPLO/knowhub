@@ -29,4 +29,4 @@ python knowhub_mvp/app.py
 
 首次启动从空库开始，不自动安装 NC-WT-02。首次启动会在终端显示一次性平台管理令牌，之后由管理员创建个人或应用凭据。数据默认保存在用户目录下的 `.knowhub`，可通过 `KNOWHUB_DATA_DIR` 或 `KNOWHUB_DB` 配置。共享部署需要登录和空间授权，并应由可信 TLS 反向代理保护。默认检索采用本地关键词和 TF-IDF。双模型对比需要额外配置和确认，未部署 MCP 服务。KnowHub 记录观察和候选原因，业务 Action 由外部系统负责，复核由人工完成。
 
-[操作指南、接口权限及测试](knowhub_mvp/README.md) · [目标 API 契约](KnowHub-API-v0.1.openapi.yaml) · [流程联调样例](examples/nc-wt-02/requests.json)
+[操作指南、接口权限及测试](knowhub_mvp/README.md) · [目标 API 契约](KnowHub-API-v0.1.openapi.yaml) · [领域模型包 v1](docs/domain-package-v1.md) · [流程联调样例](examples/nc-wt-02/requests.json)
