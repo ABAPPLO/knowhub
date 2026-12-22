@@ -514,10 +514,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def serve(self):
         self.rid = new('req')
-        host = self.headers.get('Host')
+        host = self.headers.get('Host','')
         origin = self.headers.get('Origin')
         port = self.server.server_port
-        if host not in (f'127.0.0.1:{port}',f'localhost:{port}') or (origin and origin!='http://'+host):
+        allowed = getattr(self.server,'allowed_hosts',set())
+        if host not in allowed or (origin and origin not in {'http://'+h for h in allowed}):
             return self.send(403,dict(error='invalid_origin'))
         url = urlsplit(self.path)
         p = unquote(url.path)
@@ -577,7 +578,7 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_PUT = serve
 
 
-def build(path,port=0):
+def build(path,port=0,host=None):
     path.parent.mkdir(parents=True,exist_ok=True)
     db = Store(path)
     try:
@@ -588,16 +589,28 @@ def build(path,port=0):
     keys = path.with_suffix('.keys.json')
     if not keys.exists():
         keys.write_text(json.dumps({a:secrets.token_urlsafe(32) for a in ('troubleshoot-agent','monitoring-demo','mes-demo')},indent=2))
-    server = ThreadingHTTPServer(('127.0.0.1',port),Handler)
+    host = host or os.getenv('KNOWHUB_HOST','127.0.0.1')
+    server = ThreadingHTTPServer((host,port),Handler)
     server.path = path
+    bound_host = server.server_address[0]
+    configured_hosts = {f'127.0.0.1:{server.server_port}',f'localhost:{server.server_port}',
+                        f'{bound_host}:{server.server_port}'}
+    public_host = os.getenv('KNOWHUB_PUBLIC_HOST','').strip()
+    if public_host:
+        configured_hosts.add(f'{public_host}:{server.server_port}')
+    server.allowed_hosts = configured_hosts
     server.users = {'Bearer '+key:name for name,key in json.loads(keys.read_text()).items()}
     server.session = secrets.token_urlsafe(32)
     return server
 
 
 if __name__=='__main__':
-    with build(DB_PATH,int(os.getenv('KNOWHUB_PORT','8766'))) as http:
-        print(f'KnowHub | http://127.0.0.1:{http.server_port} | {DB_PATH}',flush=True)
+    host = os.getenv('KNOWHUB_HOST','127.0.0.1')
+    with build(DB_PATH,int(os.getenv('KNOWHUB_PORT','8766')),host) as http:
+        display_host = os.getenv('KNOWHUB_PUBLIC_HOST',host)
+        if display_host in ('0.0.0.0','::'):
+            display_host = '127.0.0.1'
+        print(f'KnowHub | http://{display_host}:{http.server_port} | {DB_PATH}',flush=True)
         try:
             http.serve_forever()
         except KeyboardInterrupt:
