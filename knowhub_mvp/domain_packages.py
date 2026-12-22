@@ -7,7 +7,7 @@ import re
 from common import fingerprint, require, text
 
 COLLECTIONS = ('fields', 'object_types', 'relationship_types', 'interfaces',
-               'actions', 'processes', 'rules', 'test_cases')
+               'actions', 'processes', 'rules', 'evidence_mappings', 'test_cases')
 ID = re.compile(r'^[A-Za-z][A-Za-z0-9_.-]{0,79}$')
 
 
@@ -40,6 +40,10 @@ def validate_process(item, package_version):
         sid = text(step.get('id'), 80)
         require(ID.fullmatch(sid) is not None and sid not in ids, '流程步骤标识无效或重复')
         require(not (forbidden & set(step)), f'步骤 {sid} 不能包含可执行内容')
+        form = step.get('form_fields', [])
+        require(isinstance(form, list) and len(form) <= 100, f'步骤 {sid} 的表单字段无效')
+        require(all(isinstance(key, str) and ID.fullmatch(key) for key in form),
+                f'步骤 {sid} 的表单字段标识无效')
         ids.add(sid)
         normalized_steps.append(dict(step, id=sid))
     entry = text(item.get('entry_step_id'), 80)
@@ -101,9 +105,31 @@ def validate_package(data):
         'name': text(data.get('name'), 120),
         'description': str(data.get('description', '')).strip()[:2000],
     }
+    dependencies = data.get('dependencies', [])
+    require(isinstance(dependencies, list) and len(dependencies) <= 100, '依赖须为最多 100 项的列表')
+    dep_ids = set()
+    for dep in dependencies:
+        require(isinstance(dep, dict), '依赖定义必须是对象')
+        dep_id, dep_version = text(dep.get('package_id'), 80), text(dep.get('version'), 40)
+        require(ID.fullmatch(dep_id) is not None and dep_id not in dep_ids, '依赖标识无效或重复')
+        require(re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?', dep_version) is not None,
+                f'依赖 {dep_id} 的版本格式无效')
+        dep_ids.add(dep_id)
+    package['dependencies'] = dependencies
     for section in COLLECTIONS:
         package[section] = _definitions(data.get(section, []), section)
     types = {item['id'] for item in package['object_types']}
+    field_ids = {item['id'] for item in package['fields']}
+    for field in package['fields']:
+        require(field.get('type') in ('string', 'number', 'boolean', 'enum', 'date'),
+                f"字段 {field['id']} 类型无效")
+        require('required' not in field or isinstance(field['required'], bool),
+                f"字段 {field['id']} 的必填标记无效")
+        if field.get('type') == 'enum':
+            options = field.get('options')
+            require(isinstance(options, list) and 1 <= len(options) <= 500 and
+                    all(isinstance(x, str) and x.strip() for x in options) and len(set(options)) == len(options),
+                    f"枚举字段 {field['id']} 选项无效")
     for item in package['relationship_types']:
         for end in ('source_type', 'target_type'):
             if end in item:
@@ -115,19 +141,43 @@ def validate_package(data):
         require(not any(k in item for k in ('script', 'code', 'command', 'url')),
                 f"Action {item['id']} 只能保存描述和参数定义")
     for item in package['rules']:
+        require(not any(k in item for k in ('script', 'code', 'command', 'url', 'expression', 'handler')),
+                f"规则 {item['id']} 不能包含可执行内容")
+        if item.get('input_key'):
+            require(item['input_key'] in field_ids, f"规则 {item['id']} 引用了未知字段")
+        if 'unit' in item or 'minimum' in item or 'maximum' in item:
+            require(item.get('input_type', 'number') == 'number', f"规则 {item['id']} 的范围规则必须使用数值字段")
+            require(item.get('unit') is None or (isinstance(item['unit'], str) and len(item['unit']) <= 30),
+                    f"规则 {item['id']} 单位无效")
+            for bound in ('minimum', 'maximum'):
+                require(bound not in item or isinstance(item[bound], (int, float)), f"规则 {item['id']} 上下界无效")
+            if 'minimum' in item and 'maximum' in item:
+                require(item['minimum'] <= item['maximum'], f"规则 {item['id']} 下界不能大于上界")
         if 'evidence_ids' in item:
             require(isinstance(item['evidence_ids'], list) and len(item['evidence_ids']) <= 100,
                     f"规则 {item['id']} 的依据列表无效")
     package['processes'] = [validate_process(item, version) for item in package['processes']]
+    for process in package['processes']:
+        process['field_schema'] = {field['id']: field for field in package['fields']}
+        process['rule_definitions'] = {rule['id']: rule for rule in package['rules']}
+        for step in process['steps']:
+            require(set(step.get('form_fields', [])) <= field_ids,
+                    f"流程 {process['id']} 步骤 {step['id']} 引用了未知表单字段")
+            rule_ids = step.get('rule_ids', [])
+            require(isinstance(rule_ids, list), f"流程 {process['id']} 步骤 {step['id']} 的规则列表无效")
+            rule_ids = rule_ids + ([step['rule_id']] if step.get('rule_id') else [])
+            require(set(rule_ids) <= {rule['id'] for rule in package['rules']},
+                    f"流程 {process['id']} 步骤 {step['id']} 引用了未知规则")
     package['fingerprint'] = fingerprint(package)
     return package
 
 
 def preview(package, current=None):
     sections = {}
-    for key in COLLECTIONS:
-        before = {item['id']: item for item in (current or {}).get(key, [])}
-        after = {item['id']: item for item in package[key]}
+    for key in COLLECTIONS + ('dependencies',):
+        identity = 'package_id' if key == 'dependencies' else 'id'
+        before = {item[identity]: item for item in (current or {}).get(key, [])}
+        after = {item[identity]: item for item in package[key]}
         sections[key] = {
             'added': sorted(after.keys() - before.keys()),
             'changed': sorted(k for k in after.keys() & before.keys() if after[k] != before[k]),

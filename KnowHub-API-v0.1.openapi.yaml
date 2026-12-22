@@ -28,6 +28,16 @@ paths:
                     oneOf:
                       - {$ref: '#/components/schemas/DomainPackage'}
                       - {type: 'null'}
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      required: [package_id, version, name, fingerprint]
+                      properties:
+                        package_id: {type: string}
+                        version: {type: string}
+                        name: {type: string}
+                        fingerprint: {type: string}
         '403': {$ref: '#/components/responses/Forbidden'}
     post:
       operationId: importDomainPackage
@@ -210,6 +220,17 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /knowledge/schema:
+    get:
+      operationId: discoverKnowledgeSchema
+      summary: 发现当前空间的字段和领域定义
+      responses:
+        '200':
+          description: 当前空间可见的字段、对象、关系、接口和 Action 描述
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnowledgeSchema'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /knowledge/evidence/{evidence_id}:
     get:
       operationId: getEvidence
@@ -254,6 +275,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProcessDefinition'
+  /process-definitions/{process_id}/versions/{version_id}/simulate:
+    post:
+      operationId: simulateProcessDefinition
+      summary: 只读试跑流程定义
+      description: 按提交的观察序列遍历定义，不创建实例、不写入事件，也不执行 Action。
+      parameters:
+        - $ref: '#/components/parameters/ProcessId'
+        - $ref: '#/components/parameters/VersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decisions:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [outcome]
+                    properties:
+                      outcome: {type: string}
+                      option_id: {type: string}
+      responses:
+        '200':
+          description: 模拟路径与停止位置
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProcessSimulation'}
+        '404': {description: 流程版本不存在}
+        '422': {$ref: '#/components/responses/InvalidTransition'}
   /process-instances:
     post:
       operationId: createProcessInstance
@@ -532,6 +585,29 @@ components:
         top_k: {type: integer, minimum: 1, maximum: 50, default: 8}
         include_graph: {type: boolean, default: false}
         include_evidence: {type: boolean, default: true}
+    KnowledgeSchema:
+      type: object
+      required: [space_id, fields, object_types, relationship_types, interfaces, actions]
+      properties:
+        space_id: {type: string}
+        fields: {$ref: '#/components/schemas/DomainDefinitionList'}
+        object_types: {$ref: '#/components/schemas/DomainDefinitionList'}
+        relationship_types: {$ref: '#/components/schemas/DomainDefinitionList'}
+        interfaces: {$ref: '#/components/schemas/DomainDefinitionList'}
+        actions: {$ref: '#/components/schemas/DomainDefinitionList'}
+    ProcessSimulation:
+      type: object
+      required: [process_id, process_version, path, current_step_id, status]
+      properties:
+        process_id: {type: string}
+        process_version: {type: string}
+        path:
+          type: array
+          items: {type: string}
+        current_step_id: {type: string}
+        status: {type: string, enum: [completed, awaiting_decision]}
+        decisions_consumed: {type: integer}
+        decisions_remaining: {type: integer}
     KnowledgeQueryResult:
       type: object
       required: [result_status, evidence, query_reference_id]
@@ -649,6 +725,14 @@ components:
           type: array
           items: {type: string}
         definition_source: {type: string, enum: [domain_package, space_config]}
+        field_schema:
+          type: object
+          additionalProperties: true
+        rule_definitions:
+          type: object
+          additionalProperties: true
+        title: {type: string}
+        description: {type: string}
         hit_bindings:
           type: object
           additionalProperties: true
@@ -676,11 +760,7 @@ components:
           properties:
             outcome:
               type: string
-              enum: [pass, select, miss, hit, uncertain, measurement]
             option_id: {type: string}
-            observation_code: {type: string}
-            gap_mm: {type: string, pattern: '^[0-9]+(\.[0-9]+)?$'}
-            unit: {type: string, enum: [mm]}
           additionalProperties: true
     ProcessInstance:
       type: object
@@ -696,6 +776,9 @@ components:
           type: array
           items: {type: string}
         pending_rule_id: {type: string, nullable: true}
+        rule_results:
+          type: array
+          items: {type: object, additionalProperties: true}
         updated_at: {type: string, format: date-time}
     TimelineEvent:
       allOf:
@@ -728,6 +811,16 @@ components:
         version: {type: string, pattern: '^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?$'}
         name: {type: string, maxLength: 120}
         description: {type: string, maxLength: 2000}
+        dependencies:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [package_id, version]
+            properties:
+              package_id: {type: string}
+              version: {type: string}
+            additionalProperties: false
         fields: {$ref: '#/components/schemas/DomainDefinitionList'}
         object_types: {$ref: '#/components/schemas/DomainDefinitionList'}
         relationship_types: {$ref: '#/components/schemas/DomainDefinitionList'}
@@ -735,6 +828,7 @@ components:
         actions: {$ref: '#/components/schemas/DomainDefinitionList'}
         processes: {$ref: '#/components/schemas/DomainDefinitionList'}
         rules: {$ref: '#/components/schemas/DomainDefinitionList'}
+        evidence_mappings: {$ref: '#/components/schemas/DomainDefinitionList'}
         test_cases: {$ref: '#/components/schemas/DomainDefinitionList'}
       additionalProperties: false
     DomainPackage:

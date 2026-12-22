@@ -1,12 +1,13 @@
 """KnowHub multi-space knowledge service. Run with python knowhub_mvp/app.py."""
 import base64
 import json
+import math
 import os
 import re
 import secrets
 import sqlite3
 import traceback
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta, date
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -35,16 +36,28 @@ def check_time(t):
 class Store(spaces.Storage):
     @property
     def flow(self):
-        return self.get('config','flow')
+        legacy = self.get('config','flow')
+        if legacy:
+            return legacy
+        package = self.get('config','domain_package') or {}
+        return next(iter(package.get('processes', [])), None)
 
     @property
     def actions(self):
-        return self.get('config','actions')
+        legacy = self.get('config','actions')
+        if legacy:
+            return legacy
+        package = self.get('config','domain_package') or {}
+        return package.get('actions', [])
 
     def process_definitions(self):
         definitions = []
-        if self.flow:
-            definitions.append(dict(self.flow, definition_source='space_config'))
+        legacy_flow = self.get('config','flow')
+        if legacy_flow:
+            definitions.append(dict(legacy_flow, definition_source='space_config'))
+        history = self.get('config','domain_package_versions') or {}
+        for snapshot in history.values():
+            definitions.extend(snapshot.get('processes', []))
         package = self.get('config','domain_package') or {}
         definitions.extend(package.get('processes', []))
         unique = {}
@@ -107,6 +120,32 @@ def advance(db,inst,d):
     payload = d.get('payload')
     require(isinstance(payload,dict) and d.get('step_id')==cur and inst['status'] in ('in_progress','awaiting_input'),
             '步骤不匹配或流程已停止','invalid_transition')
+    step = next((node for node in flow.get('nodes', flow.get('steps', []))
+                 if node.get('id', node.get('step_id')) == cur), {})
+    schema = flow.get('field_schema', {})
+    for field_id in step.get('form_fields', []):
+        spec = schema.get(field_id, {})
+        value = payload.get(field_id)
+        if value is None or value == '':
+            require(spec.get('required', True) is False,
+                    f"请填写必填字段 {spec.get('label', field_id)}", 'invalid_transition')
+            continue
+        if spec.get('type') == 'enum':
+            require(value in spec.get('options', []), f"字段 {spec.get('label', field_id)} 的选项无效", 'invalid_transition')
+        elif spec.get('type') == 'number':
+            require(isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value),
+                    f"字段 {spec.get('label', field_id)} 必须是数值", 'invalid_transition')
+        elif spec.get('type') == 'boolean':
+            require(isinstance(value, bool), f"字段 {spec.get('label', field_id)} 必须是布尔值", 'invalid_transition')
+        elif spec.get('type') == 'date':
+            try:
+                valid_date = isinstance(value, str) and date.fromisoformat(value).isoformat() == value
+            except ValueError:
+                valid_date = False
+            require(valid_date, f"字段 {spec.get('label', field_id)} 必须是 YYYY-MM-DD 日期", 'invalid_transition')
+        elif spec.get('type') == 'string':
+            require(isinstance(value, str), f"字段 {spec.get('label', field_id)} 必须是文本", 'invalid_transition')
+    rule_results = evaluate_declared_rules(flow, step, payload)
     op = payload.get('outcome')
     if inst['pending_rule_id']:
         rule=exists(db.get('rule',inst['pending_rule_id']))
@@ -133,13 +172,64 @@ def advance(db,inst,d):
                   'awaiting_human_review' if target == flow.get('escalate_step_id') else 'in_progress')
         inst.update(current_step_id=target,status=status)
         inst['visited_path'].append(target)
+    if rule_results:
+        inst['rule_results'] = rule_results
     inst.update(state_version=inst['state_version']+1,updated_at=now())
     event = {k:d[k] for k in ('event_id','idempotency_key','step_id','source_system','event_time','payload','expected_state_version')}
     event.update(instance_id=iid,received_at=inst['updated_at'],status=inst['status'],state_version=inst['state_version'],current_step_id=inst['current_step_id'])
+    if rule_results:
+        event['rule_results'] = rule_results
     db.put('instance',iid,inst)
     db.put('event',event['event_id'],event)
     db.audit('流程观察',iid,cur+' → '+inst['current_step_id'])
     return inst
+
+
+def simulate_process(flow, decisions):
+    """Read-only, bounded traversal of a published definition."""
+    require(isinstance(decisions, list) and len(decisions) <= 500, '模拟决策须为最多 500 项的列表')
+    current = flow['entry_step_id']
+    path = [current]
+    consumed = 0
+    ends = set(flow.get('end_step_ids', []))
+    while current not in ends and consumed < len(decisions):
+        decision = decisions[consumed]
+        require(isinstance(decision, dict), '模拟决策必须是对象')
+        matches = [edge for edge in flow['edges'] if edge['source'] == current and
+                   edge['outcome'] == decision.get('outcome') and
+                   edge.get('option_id') == decision.get('option_id')]
+        require(len(matches) == 1, f'步骤 {current} 的模拟决策无效', 'invalid_transition', 422)
+        current = matches[0]['target']
+        path.append(current)
+        consumed += 1
+    return dict(process_id=flow['process_id'], process_version=flow['version_id'], path=path,
+                current_step_id=current, status='completed' if current in ends else 'awaiting_decision',
+                decisions_consumed=consumed, decisions_remaining=len(decisions)-consumed)
+
+
+def evaluate_declared_rules(flow, step, payload):
+    results = []
+    definitions = flow.get('rule_definitions', {})
+    ids = step.get('rule_ids', []) + ([step['rule_id']] if step.get('rule_id') else [])
+    for rule_id in ids:
+        rule = definitions.get(rule_id)
+        if not rule or not rule.get('input_key'):
+            continue
+        key, value = rule['input_key'], payload.get(rule['input_key'])
+        if value is None:
+            continue
+        if rule.get('unit') and payload.get(key+'_unit', payload.get('unit', rule['unit'])) != rule['unit']:
+            raise Problem(422, 'invalid_transition', f"规则 {rule_id} 的单位不匹配")
+        number = float(value)
+        matched = True
+        if 'minimum' in rule:
+            matched = matched and (number >= rule['minimum'] if rule.get('minimum_inclusive', True) else number > rule['minimum'])
+        if 'maximum' in rule:
+            matched = matched and (number <= rule['maximum'] if rule.get('maximum_inclusive', True) else number < rule['maximum'])
+        results.append(dict(rule_id=rule_id, input_key=key, value=value, unit=rule.get('unit'),
+                            matched=bool(matched), evidence_ids=rule.get('evidence_ids', []),
+                            evaluation='matched' if matched else 'outside_declared_range'))
+    return results
 
 
 def replay(db,key,d,create):
@@ -370,9 +460,14 @@ def route(db,m,path,d,q):
     if path.startswith('/admin/'):
         if path == '/admin/domain-packages':
             if m == 'GET':
-                return 200, dict(item=db.get('config','domain_package'))
+                current = db.get('config','domain_package')
+                history = db.get('config','domain_package_versions') or {}
+                return 200, dict(item=current, versions=[{'package_id':p.get('package_id'),
+                    'version':p.get('version'),'name':p.get('name'),'fingerprint':p.get('fingerprint')}
+                    for p in history.values()])
             package = domain_packages.validate_package(d.get('package'))
             current = db.get('config','domain_package')
+            history = db.get('config','domain_package_versions') or {}
             if current:
                 require(package['package_id'] == current['package_id'], '当前空间已有其他领域包，请先显式移除')
                 require(d.get('expected_current_version') == current['version'],
@@ -380,6 +475,16 @@ def route(db,m,path,d,q):
                         current_version=current['version'])
                 require(package['version'] != current['version'] or package['fingerprint'] == current['fingerprint'],
                         '内容变化时必须递增领域包版本')
+            require(package['version'] not in history or history[package['version']]['fingerprint']==package['fingerprint'],
+                    '已发布的领域包版本不可覆盖','version_conflict',409)
+            for prior in history.values():
+                old_by_id={p['version_id']:p for p in prior.get('processes',[])}
+                for process in package.get('processes',[]):
+                    if process['version_id'] in old_by_id:
+                        require(process==old_by_id[process['version_id']],
+                                f"流程版本 {process['version_id']} 已发布，不可覆盖","version_conflict",409)
+            history[package['version']]=package
+            db.put('config','domain_package_versions',history)
             db.put('config','domain_package',package)
             db.audit('导入领域包',package['package_id'],package['version'])
             return 201 if not current else 200, dict(item=package)
@@ -399,6 +504,12 @@ def route(db,m,path,d,q):
         standard=path.endswith('/query')
         result=studio.run(db,d,save_ref,standard=standard)
         return 200,studio.answer(db,result,d) if standard else result
+    if path == '/knowledge/schema' and get:
+        package = db.get('config', 'domain_package') or {}
+        return 200, dict(space_id=db.sid, fields=db.current.get('fields', []),
+                         object_types=package.get('object_types', []),
+                         relationship_types=package.get('relationship_types', []),
+                         interfaces=package.get('interfaces', []), actions=package.get('actions', []))
     if path=='/knowledge/pages' and get:
         return 200,dict(items=[{k:v for k,v in p.items() if k not in ('body','evidence_ids')} for p in db.items('live').values()])
     if path.startswith('/knowledge/assets/') and get:
@@ -438,6 +549,13 @@ def route(db,m,path,d,q):
     if get and path == '/process-definitions':
         return 200,dict(items=definitions)
     definition_match = re.fullmatch('/process-definitions/([^/]+)/versions/([^/]+)', path)
+    simulation_match = re.fullmatch('/process-definitions/([^/]+)/versions/([^/]+)/simulate', path)
+    if post and simulation_match:
+        process_id, version_id = map(unquote, simulation_match.groups())
+        definition = db.process_definition(process_id, version_id)
+        if not definition:
+            raise Problem(404, 'not_found', '找不到指定流程版本')
+        return 200, simulate_process(definition, d.get('decisions', []))
     if get and definition_match:
         process_id, version_id = map(unquote, definition_match.groups())
         definition = db.process_definition(process_id, version_id)

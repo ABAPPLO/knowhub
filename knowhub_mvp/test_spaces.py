@@ -55,6 +55,10 @@ class Spaces(unittest.TestCase):
         self.assertFalse(self.request('/admin/studio/overview',space=space)['cases'])
         self.request('/spaces/sample',{},status=201)
         self.request('/spaces/sample',{})
+        sample=self.request('/admin/domain-packages',space='sample')['item']
+        self.assertEqual(sample['package_id'],'nc-wt-02')
+        self.assertFalse(any(p['process_id']=='flow-NC-WT-02' and p.get('definition_source')=='space_config'
+                             for p in self.request('/process-definitions',space='sample')['items']))
         self.assertEqual(len(self.request('/spaces')['items']),2)
         self.assertFalse(self.request('/knowledge/query',dict(query='偏焊'),space)['evidence'])
 
@@ -174,7 +178,13 @@ class Spaces(unittest.TestCase):
         self.assertEqual(len(listed),1)
         definition=listed[0]
         self.assertEqual(definition['process_id'],'review-flow')
+        self.assertEqual(self.request('/knowledge/schema',space=s)['fields'],[])
         self.assertEqual(self.request('/process-definitions/review-flow/versions/review-flow%401.0.0',space=s),definition)
+        simulation=self.request('/process-definitions/review-flow/versions/review-flow%401.0.0/simulate',
+                    {'decisions':[{'outcome':'decide','option_id':'approve'}]},s)
+        self.assertEqual(simulation['path'],['start','finish'])
+        self.assertEqual(simulation['status'],'completed')
+        self.assertEqual(self.request('/process-instances',space=s)['items'],[])
         created=self.request('/process-instances',{'process_id':'review-flow','process_version':'review-flow@1.0.0',
                             'context':{},'idempotency_key':'create-review'},s,status=201)
         self.assertEqual(created['current_step_id'],'start')
@@ -182,7 +192,15 @@ class Spaces(unittest.TestCase):
         updated=dict(package,version='1.1.0',
                      processes=[dict(package['processes'][0],version='1.0.1')])
         self.request('/admin/domain-packages',{'package':updated,'expected_current_version':'1.0.0'},s,status=200)
-        self.assertEqual(len(self.request('/process-definitions',space=s)['items']),1)
+        listed_after_upgrade=self.request('/process-definitions',space=s)['items']
+        self.assertEqual(len(listed_after_upgrade),2)
+        self.assertEqual(self.request('/process-definitions/review-flow/versions/review-flow%401.0.0',space=s)['version_id'],
+                         'review-flow@1.0.0')
+        self.assertEqual(len(self.request('/admin/domain-packages',space=s)['versions']),2)
+        overwritten=dict(updated,version='1.2.0',processes=[dict(updated['processes'][0],
+                      steps=[{'id':'start','type':'task','title':'改写已发布版本'},
+                             {'id':'finish','type':'end'},{'id':'reject','type':'end'}])])
+        self.request('/admin/domain-packages',{'package':overwritten,'expected_current_version':'1.1.0'},s,status=409)
         transitioned=self.request('/process-instances/'+created['instance_id']+'/transition',
                     {'event_id':'approve-1','idempotency_key':'approve-1','step_id':'start',
                      'source_system':'knowhub-local-ui','event_time':'2026-12-22T12:00:00Z',
@@ -206,3 +224,62 @@ class Spaces(unittest.TestCase):
                                        {'source':'finish','target':'after','outcome':'continue'},
                                        {'source':'after','target':'done','outcome':'finish'}]}])
         self.request('/admin/domain-packages/preview',{'package':non_terminal},s,status=422)
+
+    def test_domain_package_form_rules_dependencies_and_evidence_mapping_validation(self):
+        s=self.create('通用定义',[{'key':'temperature','label':'温度','type':'number','unit':'C'}])
+        package={'package_id':'generic-check','version':'1.0.0','name':'通用检查',
+                 'dependencies':[{'package_id':'base-model','version':'2.1.0'}],
+                 'fields':[{'id':'temperature','label':'温度','type':'number','unit':'C'}],
+                 'rules':[{'id':'temperature-range','input_key':'temperature','input_type':'number',
+                           'unit':'C','minimum':10,'maximum':80,'evidence_ids':['ev-manual-p3']}],
+                 'evidence_mappings':[{'id':'manual-p3','source_type':'document','source_id':'manual-1',
+                                       'evidence_ids':['ev-manual-p3']}],
+                 'processes':[{'id':'temperature-review','entry_step_id':'measure',
+                               'steps':[{'id':'measure','type':'task','form_fields':['temperature'],
+                                         'rule_ids':['temperature-range']},
+                                        {'id':'done','type':'end'}],
+                               'edges':[{'source':'measure','target':'done','outcome':'confirm'}]}]}
+        result=self.request('/admin/domain-packages/preview',{'package':package},s)
+        self.assertTrue(result['valid'])
+        bad=dict(package,version='1.0.1',processes=[dict(package['processes'][0],steps=[
+            {'id':'measure','type':'task','form_fields':['unknown-field']},
+            {'id':'done','type':'end'}])])
+        self.request('/admin/domain-packages/preview',{'package':bad},s,status=422)
+        bad_rule=dict(package,version='1.0.2',rules=[dict(package['rules'][0],minimum=100,maximum=10)])
+        self.request('/admin/domain-packages/preview',{'package':bad_rule},s,status=422)
+
+    def test_process_dynamic_form_is_required_and_typed(self):
+        s=self.create('动态表单')
+        package={'package_id':'dynamic-form','version':'1.0.0','name':'动态表单流程',
+                 'fields':[{'id':'temperature','label':'温度','type':'number'},
+                           {'id':'approved','label':'已确认','type':'boolean','required':False},
+                           {'id':'observed_on','label':'观察日期','type':'date','required':False},
+                           {'id':'note','label':'备注','type':'string','required':False}],
+                 'rules':[{'id':'temperature-range','input_key':'temperature','input_type':'number',
+                           'minimum':20,'maximum':30,'evidence_ids':['ev-temperature']}],
+                 'processes':[{'id':'measure-flow','entry_step_id':'measure',
+                               'steps':[{'id':'measure','type':'task','form_fields':['temperature','approved','observed_on','note'],
+                                         'rule_ids':['temperature-range']},
+                                        {'id':'done','type':'end'}],
+                               'edges':[{'source':'measure','target':'done','outcome':'confirm'}]}]}
+        self.request('/admin/domain-packages',{'package':package},s,status=201)
+        instance=self.request('/process-instances',{'process_id':'measure-flow',
+                'process_version':'measure-flow@1.0.0','context':{},'idempotency_key':'create-measure'},s,status=201)
+        event={'event_id':'measure-missing','idempotency_key':'measure-missing','step_id':'measure',
+               'source_system':'knowhub-local-ui','event_time':'2026-12-22T12:00:00Z',
+               'expected_state_version':1,'payload':{'outcome':'confirm'}}
+        self.request('/process-instances/'+instance['instance_id']+'/events',event,s,status=422)
+        event.update(event_id='measure-invalid',idempotency_key='measure-invalid',payload={'outcome':'confirm','temperature':'warm'})
+        self.request('/process-instances/'+instance['instance_id']+'/events',event,s,status=422)
+        event.update(event_id='measure-invalid-boolean',idempotency_key='measure-invalid-boolean',
+                     payload={'outcome':'confirm','temperature':24.5,'approved':'yes'})
+        self.request('/process-instances/'+instance['instance_id']+'/events',event,s,status=422)
+        event.update(event_id='measure-invalid-date',idempotency_key='measure-invalid-date',
+                     payload={'outcome':'confirm','temperature':24.5,'observed_on':'2026-02-30'})
+        self.request('/process-instances/'+instance['instance_id']+'/events',event,s,status=422)
+        event.update(event_id='measure-valid',idempotency_key='measure-valid',
+                     payload={'outcome':'confirm','temperature':24.5,'approved':True,
+                              'observed_on':'2026-12-22','note':'checked'})
+        result=self.request('/process-instances/'+instance['instance_id']+'/events',event,s,status=200)
+        self.assertEqual(result['status'],'completed')
+        self.assertTrue(result['rule_results'][0]['matched'])

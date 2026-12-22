@@ -103,6 +103,7 @@ const checkTitles={
  B1_01:'电芯堆叠错位',B2_01:'巴片放置偏移',B3_01:'巴片来料偏移'
 }
 function flowChart(def,record,events){
+ if(def.process_id!=='flow-NC-WT-02')return genericFlowChart(def,record)
  const next=id=>def.edges.filter(e=>e.source===id)
  const entry=def.entry_step_id,root=next(entry)[0].target,stop=def.escalate_step_id
  const positions=new Map(), lines=[],captions=[],nodes=[],hits=[]
@@ -205,13 +206,41 @@ function flowChart(def,record,events){
  <div class="chartTools">${tool('−','out','缩小')}${tool('<span id="flowScale"></span>','fit','适应宽度')}${tool('＋','in','放大')}${tool('定位','locate','定位当前节点')}${tool('展开','wide','展开流程图')}</div></div>
  <div id="flowViewport" tabindex="0">${svg}</div><p class="chartHint">点击节点查看手册，拖动画布查看其他分支。虚线蓝色箭头表示待提交路径。</p>`
 }
+function genericFlowChart(def,record){
+ const nodes=def.nodes||def.steps||[], idOf=n=>n.id||n.step_id
+ const byId=new Map(nodes.map(n=>[idOf(n),n])), levels=new Map([[def.entry_step_id,0]]), queue=[def.entry_step_id]
+ while(queue.length){
+   const id=queue.shift(),level=levels.get(id)
+   for(const edge of def.edges.filter(e=>e.source===id))if(!levels.has(edge.target)){
+     levels.set(edge.target,level+1);queue.push(edge.target)
+   }
+ }
+ const groups=new Map()
+ for(const node of nodes){const level=levels.get(idOf(node))||0;if(!groups.has(level))groups.set(level,[]);groups.get(level).push(node)}
+ const maxRows=Math.max(1,...Array.from(groups.values(),g=>g.length)),height=Math.max(520,maxRows*112+110),width=Math.max(1012,(Math.max(...groups.keys())+1)*250+120)
+ const pos=new Map()
+ for(const [level,group] of groups.entries())group.forEach((node,i)=>pos.set(idOf(node),{x:75+level*250,y:(height-group.length*112)/2+56+i*112}))
+ const visited=new Set(record.visited_path||[]), lines=[],cards=[]
+ for(const edge of def.edges){const a=pos.get(edge.source),b=pos.get(edge.target);if(!a||!b)continue
+   const active=(record.visited_path||[]).some((id,i,path)=>id===edge.source&&path[i+1]===edge.target)
+   lines.push(`<path class="route ${active?'traced':'normal'}" d="M${a.x+190} ${a.y}H${b.x-18}V${b.y}" marker-end="url(#arr-${active?'traced':'normal'})"/>`)
+   lines.push(`<text class="edgeLabel" x="${(a.x+b.x)/2+36}" y="${(a.y+b.y)/2-6}">${esc(edge.label||edge.outcome||'')}</text>`)
+ }
+ for(const node of nodes){const id=idOf(node),p=pos.get(id);if(!p)continue
+   const state=record.current_step_id===id?'current':visited.has(id)?'past':'future'
+   cards.push(`<g class="node chartStep ${state} box" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" data-do="step" data-v="${esc(id)}" aria-label="${esc(node.title||node.label||id)}"><rect class="shape" x="0" y="-34" width="190" height="68" rx="10"/><text class="stepTitle" y="5">${esc(node.title||node.label||id)}</text><text class="stepCode" y="23">${esc(id)}</text></g>`)
+ }
+ const svg=`<svg id="flowMap" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="group" aria-label="流程定义图"><defs><marker id="arr-normal" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" refX="8" refY="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5 0 10Z" class="tip normal"/></marker><marker id="arr-traced" viewBox="0 0 10 10" markerWidth="9" markerHeight="9" refX="8" refY="5" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5 0 10Z" class="tip traced"/></marker></defs>${lines.join('')}${cards.join('')}</svg>`
+ return `<div class="chartBar"><div class="row chartLegend"><span><i></i>当前节点</span><span><i></i>已走路径</span><span><i></i>未经过</span></div></div><div id="flowViewport" tabindex="0">${svg}</div><p class="chartHint">流程图由当前发布版本的节点与连线生成。</p>`
+}
 function mountFlowChart(saved){
  const vp=$('#flowViewport'),svg=$('#flowMap'),panel=vp.closest('.panel'),wide=panel.querySelector('[data-chart=wide]')
  let scale=1,auto=true
+ const baseW=svg.viewBox.baseVal.width||1012,baseH=svg.viewBox.baseVal.height||862
  function resize(factor,fit=false){
    const x=(vp.scrollLeft+vp.clientWidth/2)/scale,y=(vp.scrollTop+vp.clientHeight/2)/scale
-   auto=fit;scale=fit?Math.min(1.4,vp.clientWidth/1012):Math.min(2.2,Math.max(.28,factor))
-   svg.style.width=(1012*scale)+'px';svg.style.height=(862*scale)+'px'
+   auto=fit;scale=fit?Math.min(1.4,vp.clientWidth/baseW):Math.min(2.2,Math.max(.28,factor))
+   svg.style.width=(baseW*scale)+'px';svg.style.height=(baseH*scale)+'px'
    $('#flowScale').textContent=Math.round(100*scale)+'%'
    vp.scrollLeft=fit?0:x*scale-vp.clientWidth/2;vp.scrollTop=fit?0:y*scale-vp.clientHeight/2
  }
@@ -253,17 +282,18 @@ function mountFlowChart(saved){
  return ()=>({auto,scale})
 }
 
-const stepName=id=>({ESCALATE_ME:'转交设备或工艺工程师',DECISION_ROOT:'判断偏移类型',ENTRY:'开始偏焊排查'})[id]||checkTitles[id]||flow.nodes.find(n=>n.step_id===id)?.title||id
+const stepName=id=>({ESCALATE_ME:'转交设备或工艺工程师',DECISION_ROOT:'判断偏移类型',ENTRY:'开始偏焊排查'})[id]||checkTitles[id]||flow.nodes.find(n=>(n.id||n.step_id)===id)?.title||id
 
 let chartState
 function choices(id){
- const gate=flow.nodes.find(n=>n.step_id===id).step_type==='branch_gate'
+ const node=flow.nodes.find(n=>(n.id||n.step_id)===id)||{}
+ const gate=node.step_type==='branch_gate'
  const options=flow.edges.filter(e=>e.source===id).map(e=>({
    outcome:e.outcome,option_id:e.option_id,target:e.target,
-   label:e.label||(gate&&e.outcome==='miss'?'未通过':outcomes[e.outcome]),
+   label:e.label||(gate&&e.outcome==='miss'?'未通过':outcomes[e.outcome]||e.outcome),
    effect:stepName(e.target)
  }))
- const binding=flow.hit_bindings[id]
+ const binding=(flow.hit_bindings||{})[id]
  if(binding)options.push({outcome:'hit',label:'命中候选项',effect:binding.rule_id?'记录焊缝间隙':'等待补充观察'})
  options.push({outcome:'uncertain',label:'暂不确定',effect:'保留当前节点'})
  return options
@@ -294,9 +324,17 @@ function observationForm(record,options){
    return `<div class="callout warn space"><b>等待人工复核</b>${message}
      <div class="row">${map(record.evidence_ids||[],(id,j)=>btn('规则依据 '+(j+1),'ev',id))}</div></div>`
  }
+ const node=flow.nodes.find(n=>(n.id||n.step_id)===record.current_step_id)||{}
+ const dynamic=(node.form_fields||[]).map(id=>{const f=flow.field_schema?.[id]||{id,label:id,type:'string'}
+   const kind=f.type==='enum'||f.type==='boolean'?'select':f.type==='number'?'number':f.type==='date'?'date':'text'
+   const required=f.required===false?'':'required'
+   return `<label>${esc(f.label||id)}${f.unit?' · '+esc(f.unit):''}${required?'（必填）':'（选填）'}</label>`+
+     (kind==='select'?`<select data-field="${esc(id)}" data-kind="${esc(f.type)}" ${required}><option value="">请选择</option>${map(f.type==='boolean'?[true,false]:f.options||[],v=>`<option value="${esc(v)}">${esc(v===true?'是':v===false?'否':v)}</option>`)}</select>`:
+       `<input data-field="${esc(id)}" data-kind="${esc(f.type)}" type="${kind}" ${required} ${kind==='number'?'step="any"':''}>`)
+ }).join('')
  const input=record.pending_rule_id?`<label for="mm">焊缝与台阶间隙（mm）</label>
    <input id="mm" required inputmode="decimal" autocomplete="off" placeholder="请输入实测值" maxlength="17">`:
-   `<fieldset><legend>${options[0].outcome==='select'?'选择排查分支':'观察结果'}</legend>
+   `${dynamic}<fieldset><legend>${options[0]?.outcome==='select'?'选择排查分支':'观察结果'}</legend>
    ${map(options,(o,i)=>`<label class="choice"><input type="radio" name="outcome" value="${i}" required>
     <span>${esc(o.label)}</span>${o.outcome==='select'?'':`<small>${esc(o.effect)}</small>`}</label>`)}
    </fieldset>`
@@ -320,18 +358,27 @@ function timeline(events){
 
 async function flowPage(){
  const ticket=++epoch
- const [data,definition]=await Promise.all([api('/process-instances'),api(definitionPath)])
+ const [data,definitions]=await Promise.all([api('/process-instances'),api('/process-definitions')])
  if(ticket!==epoch)return
  const list=data.items.sort((a,b)=>b.updated_at.localeCompare(a.updated_at))
+ if(!list.length){
+   const items=definitions.items||[]
+   main.innerHTML=head('flow','选择已发布的流程定义，创建独立的流程实例。')+
+     (items.length?`<div class="cols">${map(items,d=>card(`<h2>${esc(d.title||d.name||d.process_id)}</h2><p class="sub">${esc(d.process_id)} · ${esc(d.version_id)}</p><p>${esc(d.description||'')}</p>${btn('创建实例','startProcess',d.process_id+'|'+d.version_id,'primary')}`))}</div>`:
+       `<section class="panel"><h2>当前空间还没有已发布流程</h2><p class="sub">流程定义由知识管理员通过领域包导入。</p></section>`)
+   return
+ }
  const selected=list.find(i=>i.instance_id===instanceId)||list[0]
  const iid=selected.instance_id,cur=selected.current_step_id
+ const definitionPathForInstance=`/process-definitions/${encodeURIComponent(selected.process_id)}/versions/${encodeURIComponent(selected.process_version)}`
+ const definition=await api(definitionPathForInstance)
  const t=await api('/process-instances/'+iid+'/timeline')
  if(ticket!==epoch)return
  const saved=inst?.instance_id===iid?chartState?.():null
  flow=definition;inst=selected;instanceId=iid
  sessionStorage.setItem('knowhub.instance',iid)
- const n=flow.nodes.find(x=>x.step_id===cur),options=choices(cur)
- const diagram=`<div class="between"><h2>${icon('flow')}偏焊排查流程图</h2>${tag('v1.0.0')}</div>
+ const n=flow.nodes.find(x=>(x.id||x.step_id)===cur)||{},options=choices(cur)
+ const diagram=`<div class="between"><h2>${icon('flow')}${esc(flow.title||flow.name||flow.process_id)}</h2>${tag(flow.version||flow.version_id)}</div>
    <select id="instances" aria-label="选择流程实例" class="listselect">
    ${map(list,i=>`<option ${iid===i.instance_id?'selected':''} value="${esc(i.instance_id)}">${esc(i.instance_id)} · ${esc(i.current_step_id)} · ${state[i.status]}</option>`)}</select>
    ${flowChart(flow,inst,t.events)}`
@@ -356,6 +403,7 @@ function bindObservation(record,options){
  if(saved?.version===version){
    note.value=saved.note
    if(mm)mm.value=saved.mm
+   for(const field of form.querySelectorAll('[data-field]'))if(saved.fields?.[field.dataset.field]!=null)field.value=saved.fields[field.dataset.field]
    else if(saved.index!=null)form.elements.outcome.value=saved.index
  }
  let pending=false,locked=false
@@ -363,9 +411,10 @@ function bindObservation(record,options){
  const valid=()=>/^\d{1,8}(?:\.\d{1,8})?$/.test(mm.value.trim())
  function update(){
    const index=choice(),option=options[index]
-   sessionStorage.setItem(key,JSON.stringify({version,note:note.value,index,mm:mm?.value}))
+   const fields=Object.fromEntries([...form.querySelectorAll('[data-field]')].map(f=>[f.dataset.field,f.value]))
+   sessionStorage.setItem(key,JSON.stringify({version,note:note.value,index,mm:mm?.value,fields}))
    highlightChoice(cur,option)
-   submit.disabled=locked||pending||(mm?!valid():!option)
+   submit.disabled=locked||pending||(mm?!valid():!option)||!form.checkValidity()
    const hint=mm?(!mm.value?'记录后交由人工复核':!valid()?'请输入非负数，整数和小数各最多 8 位':Number(mm.value)===.5?'两条规则在此处重叠，需人工复核':'提交后等待人工复核'):
      option?'提交后 · '+option.effect:'请选择一项，确认后再提交'
    $('#nextHint').textContent=hint
@@ -376,7 +425,9 @@ function bindObservation(record,options){
    e.preventDefault()
    if(submit.disabled||pending||locked)return
    const option=options[choice()]
-   const payload=mm?{outcome:'measurement',gap_mm:mm.value.trim(),unit:'mm'}:{outcome:option.outcome,option_id:option.option_id}
+   const fields=Object.fromEntries([...form.querySelectorAll('[data-field]')].filter(f=>f.value!=='').map(f=>[
+     f.dataset.field,f.dataset.kind==='number'?Number(f.value):f.dataset.kind==='boolean'?f.value==='true':f.value]))
+   const payload=mm?{outcome:'measurement',gap_mm:mm.value.trim(),unit:'mm'}:{outcome:option.outcome,option_id:option.option_id,...fields}
    payload.note=note.value.trim()
    const id=requestId(),error=$('#eventError')
    pending=true;error.hidden=true
@@ -502,7 +553,7 @@ async function act(a,v){
  if(a==='node'){focusId=v;if(page==='graph'){window.scrollTo(0,0);return detail(v)}return go('graph')}
  if(a==='instance'){instanceId=v;return go('flow')}
  if(a==='step'){
- const n=flow.nodes.find(x=>x.step_id===v)
+ const n=flow.nodes.find(x=>(x.id||x.step_id)===v)||{}
  const current=v===inst.current_step_id
  const status=current?'当前节点':inst.visited_path.includes(v)?'已走过':'未经过'
  const options=choices(inst.current_step_id)
@@ -526,6 +577,12 @@ async function act(a,v){
  const ticket=epoch
  const r=await api('/process-instances',{process_id:flow.process_id,process_version:flow.version_id,context:{},idempotency_key:requestId()})
  if(ticket===epoch)return act('instance',r.instance_id)
+ }
+ if(a==='startProcess'){
+   const [process_id,process_version]=v.split('|')
+   const r=await api('/process-instances',{process_id,process_version,context:{},idempotency_key:requestId()})
+   instanceId=r.instance_id
+   return go('flow')
  }
  if(a==='draft')return reviewPage(v)
  if(a==='upload')return $('#upload').click()

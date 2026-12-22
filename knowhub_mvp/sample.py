@@ -2,6 +2,7 @@
 import yaml
 from content import digest
 from common import require, now, dump, fingerprint
+import domain_packages
 
 SAMPLE = 'NC-WT-02'
 
@@ -12,11 +13,41 @@ def install_sample(self,root,initial,advance):
     file=root/'KnowHub-NC-WT-02对象映射.yaml'
     require(file.is_file(),'未提供样例数据包','missing_sample',404)
     y=yaml.safe_load(file.read_text(encoding='utf-8-sig'))
-    flow = dict(y['ProcessDefinition'],nodes=y['ProcessStep'],edges=y['TRANSITIONS_TO'],
-                hit_bindings={s['step_id']:s['on_hit'] for s in y['ProcessStep'] if 'on_hit' in s},
-                title=y['Procedure']['title'],production_eligible=False)
-    self.put('config','flow',flow)
-    self.put('config','actions',y['ActionDescriptor'])
+    steps = [dict({k:v for k,v in s.items() if k!='code'}, id=s['step_id'],
+                  display_code=s.get('code'), type='end' if s['step_id']=='ESCALATE_ME' else 'task')
+             for s in y['ProcessStep']]
+    raw_process = dict(id=y['ProcessDefinition']['process_id'],
+                       version=y['ProcedureVersion']['version'],
+                       entry_step_id=y['ProcessDefinition']['entry_step_id'],
+                       escalate_step_id=y['ProcessDefinition']['escalate_step_id'],
+                       steps=steps, edges=y['TRANSITIONS_TO'],
+                       hit_bindings={s['step_id']:s['on_hit'] for s in y['ProcessStep'] if 'on_hit' in s},
+                       title=y['Procedure']['title'], production_eligible=False)
+    sample_rules = [dict(rule, id=rule['rule_id'], input_type='number') for rule in y['DecisionRule']]
+    package = domain_packages.validate_package({
+        'package_id':'nc-wt-02', 'version':'1.0.0', 'name':y['Procedure']['title'],
+        'description':'偏焊排查演示领域包，Action 仅为外部执行描述。',
+        'fields':[{'id':'gap_mm','label':'焊缝与台阶间隙','type':'number','unit':'mm'}],
+        'object_types':[{'id':kind,'label':kind} for kind in ('Procedure','ProcedureVersion','ProcessDefinition','ProcessStep','FaultMode','Symptom','RootCause','DecisionRule','Equipment')],
+        'relationship_types':[{'id':kind,'source_type':'Procedure','target_type':'ProcessStep'}
+                              for kind in sorted({r['relation'] for r in y['relations']})],
+        'interfaces':[],
+        'actions':[dict(a, id=a['action_type']) for a in y['ActionDescriptor']],
+        'processes':[raw_process], 'rules':sample_rules,
+        'evidence_mappings':[{'id':e['evidence_id'].replace('@','-').replace('.','-'),
+                              'source_id':e.get('source_id',SAMPLE),'evidence_ids':[e['evidence_id']]}
+                             for e in y['Evidence']],
+        'test_cases':[{'id':'sample-'+str(i+1),'query':q,'expected_evidence_ids':keys}
+                      for i,(q,keys) in enumerate([
+                          ('A1_02 极柱表面',['A1_02']),('0.50 mm 如何返工？',['gap_rework-0','gap_rework-1']),
+                          ('B3_01 来料巴片偏移',['B3_01'])])]
+    })
+    flow = package['processes'][0]
+    # Preserve the existing externally visible process version identifier during migration.
+    flow['version_id'] = y['ProcessDefinition']['version_id']
+    flow['title'] = y['Procedure']['title']
+    package['fingerprint'] = fingerprint({k:v for k,v in package.items() if k!='fingerprint'})
+    self.put('config','domain_package',package)
     for rule in y['DecisionRule']:
         self.put('rule',rule['rule_id'],dict(rule,anchors=['返工','返修','间隙阈值','焊缝间隙']))
     self.current.update(event_fields=['alarm_event_id','occurred_at'],examples=['个别随机偏焊，极柱表面要检查什么？','巴片偏移','0.5 mm 如何返工？'],

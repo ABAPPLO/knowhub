@@ -129,7 +129,7 @@ $r.hits | Select-Object rank,initial_rank,score,locator,evidence_id
 
 `mode` 可取 `answer`（摘录回答）、`search`（片段）、`flow`（流程节点）、`graph`（图谱一跳）和 `plan`（最多两跳关系扩展）。`keyword` 为 0 至 100 的整数，剩余权重用于 TF-IDF 余弦分数。`rerank` 控制正文覆盖度和对象编码加权。`spaces` 为空时查询全部空间。`context` 支持 `factory_id`、`line_id`、`equipment_id` 和 `alarm_code`。遇到已知冲突时需至少两个结果位。调试台的「REST 示例」按当前条件生成命令。`/api/v1/admin/studio/*` 及 `/api/v1/admin/assets/*` 只对控制台开放。
 
-接口字段可参考 [目标契约](../KnowHub-API-v0.1.openapi.yaml) 和 [排查回放](../examples/nc-wt-02/requests.json)。本机鉴权使用随机令牌，尚未接入契约中的集团 JWT 网关。流程固定为 NC-WT-02@1.0.0。调用方以实际响应中的实例 ID、引用 ID 替换样例值。事件同时校验步骤、状态版本、幂等键和来源。Action 仅提供描述，可读取 GET /api/v1/ontology/actions。
+接口字段可参考 [目标契约](../KnowHub-API-v0.1.openapi.yaml)、[领域包格式](../docs/domain-package-v1.md) 和 [排查回放](../examples/nc-wt-02/requests.json)。本机鉴权使用随机令牌，尚未接入集团 JWT 网关。流程由当前空间导入的领域包提供，可通过 `GET /api/v1/process-definitions` 发现，并以 `process_id` 和 `process_version` 创建实例。领域包管理员 API 支持预检、差异预览和版本化导入。调用方以实际响应中的实例 ID、引用 ID 替换样例值。事件同时校验步骤、状态版本、幂等键和来源。Action 仅提供描述，可读取 `GET /api/v1/ontology/actions`。
 
 ## 数据与验证
 
@@ -146,4 +146,4 @@ python knowhub_mvp/smoke_spaces.py
 
 ## 本版边界
 
-这是单机试用版。调试检索使用关键词与本地稀疏 TF-IDF，按查询计算。多轮检索沿图谱展开，未启用大模型自主规划、神经向量模型、通用矛盾检测、集团身份系统或部门级授权。导入 YAML 可提取节点作为资料，暂不生成可运行的新流程定义。未接入真实 MES、QMS、EAM 或监控系统，不运行生产 Agent，不执行业务 Action。所有示例仅供演示。
+这是单机试用版。调试检索使用关键词与本地稀疏 TF-IDF，按查询计算。多轮检索沿图谱展开，未启用大模型自主规划、神经向量模型、通用矛盾检测、集团身份系统或部门级授权。可运行流程通过声明式领域包导入，不从普通 YAML 文档自动推断流程。当前不支持领域包依赖的跨包解析与版本锁定、并行编排、可视化定义编辑、撤销历史和跨空间复用。未接入真实 MES、QMS、EAM 或监控系统，不运行生产 Agent，不执行业务 Action。所有示例仅供演示。
