@@ -8,8 +8,9 @@ SAMPLE = 'NC-WT-02'
 
 
 def install_sample(self,root,initial,advance):
-    if self.flow:
+    if self.get('config','domain_package'):
         return
+    legacy_flow = self.get('config','flow')
     file=root/'KnowHub-NC-WT-02对象映射.yaml'
     require(file.is_file(),'未提供样例数据包','missing_sample',404)
     y=yaml.safe_load(file.read_text(encoding='utf-8-sig'))
@@ -47,6 +48,13 @@ def install_sample(self,root,initial,advance):
     flow['version_id'] = y['ProcessDefinition']['version_id']
     flow['title'] = y['Procedure']['title']
     package['fingerprint'] = fingerprint({k:v for k,v in package.items() if k!='fingerprint'})
+    if legacy_flow:
+        history = self.get('config','domain_package_versions') or {}
+        history[package['version']] = package
+        self.put('config','domain_package_versions',history)
+        self.put('config','domain_package',package)
+        self.audit('迁移样例领域包',package['package_id'],package['version'])
+        return
     self.put('config','domain_package',package)
     for rule in y['DecisionRule']:
         self.put('rule',rule['rule_id'],dict(rule,anchors=['返工','返修','间隙阈值','焊缝间隙']))

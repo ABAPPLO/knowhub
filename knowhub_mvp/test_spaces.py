@@ -62,6 +62,31 @@ class Spaces(unittest.TestCase):
         self.assertEqual(len(self.request('/spaces')['items']),2)
         self.assertFalse(self.request('/knowledge/query',dict(query='偏焊'),space)['evidence'])
 
+    def test_existing_sample_migrates_to_domain_package(self):
+        path=Path(self.server.path)
+        sample=self.request('/spaces/sample',{},status=201)['id']
+        self.server.shutdown()
+        self.server.server_close()
+        legacy=app.Store(path)
+        legacy.initialize()
+        legacy.identify('console')
+        legacy.select(sample)
+        package=legacy.get('config','domain_package')
+        flow=package['processes'][0]
+        legacy.put('config','flow',flow)
+        legacy.drop('config','domain_package')
+        legacy.drop('config','domain_package_versions')
+        legacy.sql.commit()
+        legacy.sql.close()
+        with app.build(path,shared=True) as migrated:
+            self.server=migrated
+            threading.Thread(target=migrated.serve_forever,daemon=True).start()
+            schema=self.request('/knowledge/schema',space=sample)
+            self.assertEqual(schema['space_id'],sample)
+            self.assertTrue(schema['object_types'])
+            definitions=self.request('/process-definitions',space=sample)['items']
+            self.assertEqual(definitions[0]['version_id'],flow['version_id'])
+
     def test_isolation(self):
         a,b = self.create('研发'),self.create('工艺')
         x,y = self.publish(a),self.publish(b)

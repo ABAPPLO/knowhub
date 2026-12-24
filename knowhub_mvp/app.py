@@ -742,6 +742,9 @@ def build(path,port=0,host=None,*,shared=None,demo=False):
     try:
         db.initialize()
         db.identify('console')
+        if 'sample' in db.catalog:
+            db.select('sample')
+            db.install_sample()
         if demo:
             spaces.catalog_api(db,'POST','/spaces/sample',{})
         if demo and not shared:
