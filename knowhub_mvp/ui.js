@@ -1,8 +1,8 @@
 'use strict'
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const map=(list,fn)=>list.map(fn).join(''), time=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
-const names={spaces:'知识空间',...studioNames,search:'知识检索',graph:'知识图谱',flow:'流程进度',review:'导入与审核',manage:'知识版本',history:'审计记录',api:'API 调试'}
-const paths={spaces:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',...studioIcons,search:'M20 20l-5-5 M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0',graph:'M9 5h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 10v3H5v3m7-3h7v3',flow:'M3 3h7v6H3zM14 15h7v6h-7zM6 9v7q0 2 2 2h6M14 6h6m-3-3 3 3-3 3',review:'M5 3h10l4 4v14H5zM14 3v5h5M8 14l3 3 5-6',manage:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',history:'M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v6l4 2',api:'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',filter:'M2 7h5m4 0h11M2 17h12m4 0h4M7 4h4v6H7zM14 14h4v6h-4z',menu:'M3 5h18M3 12h18M3 19h18',book:'M12 6q-5-4-10-2v15q6-2 10 2 4-4 10-2V4q-5-2-10 2v15',arrow:'M4 12h16m-6-6 6 6-6 6',ok:'M3 12l6 6L21 5'}
+const names={spaces:'知识空间',...studioNames,search:'知识检索',graph:'知识图谱',ontology:'本体建设',openui:'OpenUI 应用',app:'内嵌应用',flow:'流程进度',review:'导入与审核',manage:'知识版本',history:'审计记录',api:'API 调试'}
+const paths={spaces:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',...studioIcons,search:'M20 20l-5-5 M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0',graph:'M9 5h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 10v3H5v3m7-3h7v3',ontology:'M4 8h6v6H4zM14 4h6v6h-6zM14 14h6v6h-6zM10 11l4-4M10 11l4 3',openui:'M3 4h18v12H3zM9 20h6M12 16v4M7 9h4M7 12h7',app:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',flow:'M3 3h7v6H3zM14 15h7v6h-7zM6 9v7q0 2 2 2h6M14 6h6m-3-3 3 3-3 3',review:'M5 3h10l4 4v14H5zM14 3v5h5M8 14l3 3 5-6',manage:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',history:'M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v6l4 2',api:'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',filter:'M2 7h5m4 0h11M2 17h12m4 0h4M7 4h4v6H7zM14 14h4v6h-4z',menu:'M3 5h18M3 12h18M3 19h18',book:'M12 6q-5-4-10-2v15q6-2 10 2 4-4 10-2V4q-5-2-10 2v15',arrow:'M4 12h16m-6-6 6 6-6 6',ok:'M3 12l6 6L21 5'}
 const icon=(n,w=18)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[n]}"/></svg>`
 const tag=(s,c='')=>`<span class="tag ${c}">${esc(s)}</span>`, card=s=>`<article class="panel">${s}</article>`
 const btn=(label,a,v='',cls='link')=>`<button type="button" class="${cls}" data-do="${a}" data-v="${esc(v)}">${label}</button>`
@@ -514,19 +514,20 @@ async function apiPage(){
  $('#preset').onchange=()=>{const [path,data]=tests[$('#preset').value];$('#path').value=path;$('#method').textContent=(data?'POST':'GET')+' /api/v1';$('#json').hidden=!data;$('#json').value=JSON.stringify(data,null,2)||''}
  $('#preset').onchange()
 }
-const pages={spaces:spacesPage,...studioPages,search:searchPage,graph:graphPage,flow:flowPage,review:reviewPage,manage:managePage,history:historyPage,api:apiPage}
+const pages={spaces:spacesPage,...studioPages,...builderPages,search:searchPage,graph:graphPage,flow:flowPage,review:reviewPage,manage:managePage,history:historyPage,api:apiPage}
 async function go(p){
  if(!authorizedPages.includes(p))p=currentSpace?'search':'spaces'
  page=p;epoch++;window.scrollTo(0,0)
  history.replaceState(null,'',location.pathname+(p==='search'?'':'#'+p))
  $('#rail').classList.remove('open');$('#crumb').textContent=names[p]
- $('#nav').innerHTML=map([['知识消费','search','graph','flow'],['知识生产','review','library'],['知识治理','manage','quality','usage','history'],['开发者','studio','api'],['平台管理','spaces']].map(([g,...keys])=>[g,...keys.filter(k=>authorizedPages.includes(k))]).filter(group=>group.length>1),([group,...keys])=>`<div class="group">${group}</div>`+map(keys,k=>btn(icon(k,19)+names[k],k,'',page===k?'active':'')))
+ $('#nav').innerHTML=map([['知识消费','search','graph','flow'],['知识生产','review','library'],['知识建模','ontology','openui','app'],['知识治理','manage','quality','usage','history'],['开发者','studio','api'],['平台管理','spaces']].map(([g,...keys])=>[g,...keys.filter(k=>authorizedPages.includes(k))]).filter(group=>group.length>1),([group,...keys])=>`<div class="group">${group}</div>`+map(keys,k=>btn(icon(k,19)+names[k],k,'',page===k?'active':'')))
  main.innerHTML='<div class="empty">读取中…</div>'
  await pages[p]()
 }
 async function act(a,v){
  if(Object.hasOwn(spaceActions,a))return spaceActions[a](v)
  if(Object.hasOwn(studioActions,a))return studioActions[a](v)
+ if(Object.hasOwn(appActions,a))return appActions[a](v)
  if(a==='close')return modal.close()
  if(a==='menu')return $('#rail').classList.toggle('open')
  if(a==='filters')return $('#filters').hidden=!$('#filters').hidden

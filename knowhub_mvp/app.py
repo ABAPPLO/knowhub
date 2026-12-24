@@ -19,6 +19,8 @@ from common import now, new, dump, Problem, require, text, exists, fingerprint
 import studio
 import assets
 import domain_packages
+import ontology
+import openui
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.getenv('KNOWHUB_DATA_DIR', Path.home() / '.knowhub'))
@@ -471,9 +473,25 @@ def save_ref(db,d):
     return ref
 
 
+def active_schema(db):
+    packages = [db.get('config','domain_package') or {}] + db.active_domain_packages()
+    merged = {}
+    for section in ('object_types','relationship_types','interfaces','actions'):
+        values = {}
+        for package in packages:
+            for item in package.get(section, []):
+                key = item['id']
+                if key in values and values[key] != item:
+                    raise Problem(422,'domain_conflict',f"{section} 中 {key} 在依赖包之间定义不一致")
+                values[key] = item
+        merged[section] = list(values.values())
+    return merged
+
+
 def route(db,m,path,d,q):
     get = m=='GET'
     post = m=='POST'
+    delete = m=='DELETE'
     if path.startswith('/admin/'):
         if path == '/admin/domain-packages':
             if m == 'GET':
@@ -535,6 +553,32 @@ def route(db,m,path,d,q):
             return studio.manage(db,m,path.removeprefix('/admin/studio/'),d,save_ref)
         if path.startswith('/admin/assets/'):
             return assets.manage(db,m,path.removeprefix('/admin/assets/'),d)
+        if path.startswith('/admin/ontology/'):
+            model = active_schema(db)
+            if path == '/admin/ontology/objects' and post:
+                existed = bool(d.get('object_id') and db.get('obj',text(d.get('object_id'),120)))
+                return 200 if existed else 201, ontology.save_object(db,d,model)
+            if path == '/admin/ontology/relations' and post:
+                return 201, ontology.save_relation(db,d,model)
+            object_match = re.fullmatch('/admin/ontology/objects/([^/]+)',path)
+            relation_match = re.fullmatch('/admin/ontology/relations/([^/]+)',path)
+            if delete and object_match:
+                return 200,ontology.delete(db,'obj',unquote(object_match[1]),'删除本体对象')
+            if delete and relation_match:
+                return 200,ontology.delete(db,'rel',unquote(relation_match[1]),'删除本体关系')
+            raise Problem(404,'not_found','本体接口不存在')
+        if path.startswith('/admin/openui/'):
+            if path == '/admin/openui/apps' and post:
+                status,result = openui.save_app(db,d)
+                return status,result
+            app_match = re.fullmatch('/admin/openui/apps/([^/]+)',path)
+            if app_match and delete:
+                app_id = unquote(app_match[1])
+                exists(db.get('config',openui.key(app_id)))
+                db.drop('config',openui.key(app_id))
+                db.audit('删除 OpenUI 应用',app_id)
+                return 200,dict(deleted=app_id)
+            raise Problem(404,'not_found','OpenUI 管理接口不存在')
         return manage(db,m,path,d)
     if path in ('/knowledge/query','/knowledge/search') and post:
         db.search_scope(d.get('spaces',[]))
@@ -542,18 +586,33 @@ def route(db,m,path,d,q):
         result=studio.run(db,d,save_ref,standard=standard)
         return 200,studio.answer(db,result,d) if standard else result
     if path == '/knowledge/schema' and get:
-        packages = [db.get('config','domain_package') or {}] + db.active_domain_packages()
-        merged = {}
-        for section in ('object_types','relationship_types','interfaces','actions'):
-            values = {}
-            for package in packages:
-                for item in package.get(section, []):
-                    key = item['id']
-                    if key in values and values[key] != item:
-                        raise Problem(422,'domain_conflict',f"{section} 中 {key} 在依赖包之间定义不一致")
-                    values[key] = item
-            merged[section] = list(values.values())
+        merged = active_schema(db)
         return 200, dict(space_id=db.sid, fields=db.current.get('fields', []), **merged)
+    if path == '/ontology/model' and get:
+        model = active_schema(db)
+        objects = list(db.items('obj').values())
+        relations = list(db.items('rel').values())
+        for index,kind in enumerate(model['object_types']):
+            kind['object_count'] = sum(x.get('object_type') == kind['id'] for x in objects)
+            model['object_types'][index]=dict(kind,properties=kind.get('properties',[]))
+        for kind in model['relationship_types']:
+            kind['relation_count'] = sum(x.get('relation_type') == kind['id'] for x in relations)
+        return 200,dict(space_id=db.sid,object_types=model['object_types'],
+                        relationship_types=model['relationship_types'],
+                        interfaces=model['interfaces'],actions=model['actions'],
+                        objects=objects,relations=relations)
+    if path == '/openui/apps' and get:
+        return 200,dict(items=openui.list_apps(db))
+    if path == '/openui/apps' and post:
+        # Kept beside the read endpoint for discoverability; writes stay under admin authorization.
+        status,result = openui.save_app(db,d)
+        return status,result
+    app_match = re.fullmatch('/openui/apps/([^/]+)',path)
+    if get and app_match:
+        return 200,openui.get_app(db,unquote(app_match[1]))
+    app_data_match = re.fullmatch('/openui/apps/([^/]+)/data',path)
+    if get and app_data_match:
+        return 200,openui.data(db,openui.get_app(db,unquote(app_data_match[1])))
     if path=='/knowledge/pages' and get:
         return 200,dict(items=[{k:v for k,v in p.items() if k not in ('body','evidence_ids')} for p in db.items('live').values()])
     if path.startswith('/knowledge/assets/') and get:
@@ -689,6 +748,8 @@ class Handler(BaseHTTPRequestHandler):
             if p in ('/','/index.html','/KnowHub-MVP.html'):
                 return self.send(200,(ROOT/'KnowHub-MVP.html').read_bytes(),'text/html',None if self.server.shared else self.server.session)
             if p in ('/ui.js','/ui.css','/studio.js','/studio.css','/spaces.js','/spaces.css'):
+                return self.send(200,(ROOT/'knowhub_mvp'/p[1:]).read_bytes(),'text/javascript' if p.endswith('js') else 'text/css')
+            if p in ('/builder.js','/builder.css'):
                 return self.send(200,(ROOT/'knowhub_mvp'/p[1:]).read_bytes(),'text/javascript' if p.endswith('js') else 'text/css')
             if p==API+'/health':
                 return self.send(200,dict(status='ok',mode='shared' if self.server.shared else 'local-demo',product='KnowHub',production_eligible=False))

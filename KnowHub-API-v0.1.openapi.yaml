@@ -204,6 +204,82 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /ontology/model:
+    get:
+      operationId: getOntologyModel
+      summary: 读取本体类型、图谱对象和关系
+      responses:
+        '200':
+          description: 当前空间依赖闭包内的本体模型和实例
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OntologyModel'}
+  /admin/ontology/objects:
+    post:
+      operationId: saveOntologyObject
+      summary: 创建或更新有证据的图谱对象
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OntologyObjectInput'}
+      responses:
+        '200': {description: 对象已更新}
+        '201': {description: 对象已创建}
+        '422': {$ref: '#/components/responses/InvalidTransition'}
+  /admin/ontology/relations:
+    post:
+      operationId: saveOntologyRelation
+      summary: 创建或更新图谱关系
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OntologyRelationInput'}
+      responses:
+        '200': {description: 关系已更新}
+        '201': {description: 关系已创建}
+        '422': {$ref: '#/components/responses/InvalidTransition'}
+  /openui/apps:
+    get:
+      operationId: listOpenUiApps
+      summary: 列出当前空间的内嵌应用
+      responses:
+        '200':
+          description: 应用定义列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/OpenUiApp'}
+    post:
+      operationId: saveOpenUiApp
+      summary: 创建或更新无代码应用定义
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpenUiAppInput'}
+      responses:
+        '200': {description: 应用已更新}
+        '201': {description: 应用已创建}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /openui/apps/{app_id}/data:
+    get:
+      operationId: getOpenUiAppData
+      summary: 读取内嵌应用绑定到的本体与图谱数据
+      parameters:
+        - $ref: '#/components/parameters/AppId'
+      responses:
+        '200':
+          description: 应用组件和当前空间数据
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OpenUiAppData'}
   /knowledge/query:
     post:
       operationId: queryKnowledge
@@ -483,6 +559,12 @@ components:
         type: string
     ObjectId:
       name: object_id
+      in: path
+      required: true
+      schema:
+        type: string
+    AppId:
+      name: app_id
       in: path
       required: true
       schema:
@@ -853,6 +935,75 @@ components:
         properties:
           id: {type: string, pattern: '^[A-Za-z][A-Za-z0-9_.-]{0,79}$'}
         additionalProperties: true
+    OntologyModel:
+      type: object
+      required: [space_id, object_types, relationship_types, objects, relations]
+      properties:
+        space_id: {type: string}
+        object_types: {$ref: '#/components/schemas/DomainDefinitionList'}
+        relationship_types: {$ref: '#/components/schemas/DomainDefinitionList'}
+        interfaces: {$ref: '#/components/schemas/DomainDefinitionList'}
+        actions: {$ref: '#/components/schemas/DomainDefinitionList'}
+        objects:
+          type: array
+          items: {type: object, additionalProperties: true}
+        relations:
+          type: array
+          items: {type: object, additionalProperties: true}
+    OntologyObjectInput:
+      type: object
+      required: [object_type, name]
+      properties:
+        object_id: {type: string}
+        object_type: {type: string}
+        name: {type: string}
+        summary: {type: string}
+        status: {type: string, enum: [candidate, confirmed, disputed]}
+        source_page: {type: string}
+        evidence_ids: {type: array, items: {type: string}}
+        properties: {type: object, additionalProperties: true}
+    OntologyRelationInput:
+      type: object
+      required: [relation_type, source_id, target_id]
+      properties:
+        relation_id: {type: string}
+        relation_type: {type: string}
+        source_id: {type: string}
+        target_id: {type: string}
+        review_status: {type: string, enum: [candidate, confirmed, disputed]}
+        evidence_ids: {type: array, items: {type: string}}
+    OpenUiAppInput:
+      type: object
+      required: [title, components]
+      properties:
+        app_id: {type: string}
+        title: {type: string}
+        description: {type: string}
+        revision: {type: integer}
+        components:
+          type: array
+          maxItems: 20
+          items: {type: object, additionalProperties: true}
+    OpenUiApp:
+      allOf:
+        - {$ref: '#/components/schemas/OpenUiAppInput'}
+        - type: object
+          required: [app_id, revision, updated_at]
+          properties:
+            app_id: {type: string}
+            revision: {type: integer}
+            updated_at: {type: string, format: date-time}
+            definition_source: {type: string}
+    OpenUiAppData:
+      type: object
+      required: [app, components, counts]
+      properties:
+        app: {$ref: '#/components/schemas/OpenUiApp'}
+        components:
+          type: array
+          items: {type: object, additionalProperties: true}
+        counts: {type: object, additionalProperties: true}
+        object_type_counts: {type: object, additionalProperties: true}
     Error:
       type: object
       required: [error]

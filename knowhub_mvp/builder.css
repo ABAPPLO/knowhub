@@ -1,0 +1,21 @@
+.builderGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.builderRow,.builderCard{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:10px;background:#f8fbff}
+.builderRow{grid-template-columns:1fr 1fr 100px auto minmax(130px,1fr) 34px;align-items:center}
+.builderCard{background:#fff}
+.short{min-height:96px}
+.kpiGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi,.appCard{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff;min-width:0}
+.kpi b{display:block;font-size:22px;color:var(--blue)}
+.kpi span{color:var(--sub);font-size:12px}
+.appGrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.appCard{grid-column:span 12}
+.appGraph{background:radial-gradient(#dbe4f1 1px,transparent 1px) 0 0/14px 14px;border-radius:10px;overflow:hidden}
+.appGraph svg{width:100%;height:auto}
+.appGraph line{stroke:#9cb7ef;stroke-width:1.5}
+.appGraph line.ok{stroke:#79b7a3}
+.appGraph line.review{stroke:#d9a760;stroke-dasharray:5 4}
+.appNode{cursor:pointer;fill:var(--blue)}
+.appNode circle{fill:#d9e6ff;stroke:var(--blue);stroke-width:2}
+.appNode text{fill:#20355e;font-size:12px;text-anchor:middle;pointer-events:none}
+.appList{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+@media(max-width:740px){.builderGrid,.kpiGrid{grid-template-columns:1fr}.builderRow{grid-template-columns:1fr}.appGrid{display:grid;grid-template-columns:1fr}.appCard{grid-column:auto}}

@@ -55,7 +55,7 @@ async function boot(){
  }
  authorizedPages=['spaces']
  if(currentSpace){
-   authorizedPages.push('search','graph','api')
+   authorizedPages.push('search','graph','ontology','openui','app','api')
    if(definitionPath)authorizedPages.push('flow')
    if(canEdit())authorizedPages.push('review','library')
    if(canPublish())authorizedPages.push('manage','history')

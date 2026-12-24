@@ -334,3 +334,65 @@ class Spaces(unittest.TestCase):
         result=self.request('/process-instances/'+instance['instance_id']+'/events',event,s,status=200)
         self.assertEqual(result['status'],'completed')
         self.assertTrue(result['rule_results'][0]['matched'])
+
+    def test_ontology_builder_maps_documents_to_graph(self):
+        s=self.create('本体建模')
+        page=self.publish(s,'设备：CAM-X22 在工序中记录异常。')
+        package={'package_id':'field-ontology','version':'1.0.0','name':'现场本体',
+                 'object_types':[{'id':'Equipment','label':'设备',
+                                  'properties':[{'id':'location','label':'位置','type':'string'},
+                                                {'id':'critical','label':'关键设备','type':'boolean'}]},
+                                 {'id':'Symptom','label':'异常现象','properties':[]}],
+                 'relationship_types':[{'id':'HAS_SYMPTOM','label':'具有现象',
+                                        'source_type':'Equipment','target_type':'Symptom'}]}
+        self.request('/admin/domain-packages',{'package':package},s,status=201)
+        equipment=self.request('/admin/ontology/objects',{
+            'object_type':'Equipment','name':'CAM-X22','summary':'现场涂布设备','status':'confirmed',
+            'properties':{'location':'涂布段','critical':True},'evidence_ids':page['evidence_ids']},s,status=201)
+        symptom=self.request('/admin/ontology/objects',{
+            'object_type':'Symptom','name':'涂布异常','status':'confirmed',
+            'evidence_ids':page['evidence_ids'][:1]},s,status=201)
+        relation=self.request('/admin/ontology/relations',{
+            'relation_type':'HAS_SYMPTOM','source_id':equipment['object_id'],
+            'target_id':symptom['object_id'],'review_status':'confirmed',
+            'evidence_ids':page['evidence_ids'][:1]},s,status=201)
+        model=self.request('/ontology/model',space=s)
+        self.assertEqual(model['object_types'][0]['object_count'],1)
+        self.assertEqual(model['relationship_types'][0]['relation_count'],1)
+        self.assertIn(equipment['object_id'],[x['object_id'] for x in model['objects']])
+        self.assertIn(symptom['object_id'],[x['object_id'] for x in model['objects']])
+        graph=self.request('/ontology/objects/'+equipment['object_id']+'/neighbors',space=s)
+        self.assertEqual(graph['neighbors'][0]['object']['object_id'],symptom['object_id'])
+        bad={'object_type':'Equipment','name':'未绑定证据','status':'confirmed'}
+        self.request('/admin/ontology/objects',bad,s,status=422)
+        self.request('/admin/ontology/objects',{'object_id':equipment['object_id'],'name':'设备已修订',
+                                                'status':'confirmed','properties':{'location':'涂布段','critical':True},
+                                                'evidence_ids':page['evidence_ids']},s)
+        self.assertEqual(self.request('/ontology/objects/'+equipment['object_id'],space=s)['name'],'设备已修订')
+
+    def test_openui_app_runs_ontology_components(self):
+        s=self.create('内嵌应用')
+        page=self.publish(s,'设备：CAM-X22 的现场记录。')
+        package={'package_id':'app-ontology','version':'1.0.0','name':'应用本体',
+                 'object_types':[{'id':'Equipment','label':'设备','properties':[]}]}
+        self.request('/admin/domain-packages',{'package':package},s,status=201)
+        obj=self.request('/admin/ontology/objects',{'object_type':'Equipment','name':'CAM-X22',
+                      'status':'confirmed','evidence_ids':page['evidence_ids']},s,status=201)
+        app={'app_id':'field_quick_view','title':'现场速览','components':[
+            {'id':'metrics','type':'kpi','title':'概览'},
+            {'id':'objects','type':'objects','title':'设备对象','object_type':'Equipment'},
+            {'id':'graph','type':'graph','title':'图谱'},
+            {'id':'ask','type':'query','title':'现场问答'},
+            {'id':'docs','type':'documents','title':'资料'}]}
+        saved=self.request('/admin/openui/apps',app,s,status=201)
+        self.assertEqual(saved['revision'],1)
+        changed=dict(app,revision=1,description='更新')
+        updated=self.request('/admin/openui/apps',changed,s)
+        self.assertEqual(updated['revision'],2)
+        view=self.request('/openui/apps/field_quick_view/data',space=s)
+        self.assertEqual(view['app']['app_id'],'field_quick_view')
+        self.assertEqual([x['object_id'] for x in view['components'][1]['items']],[obj['object_id']])
+        self.assertEqual(view['components'][2]['objects'][0]['object_id'],obj['object_id'])
+        reader=self.request('/admin/identities',dict(name='只读',kind='user',grants={s:'reader'}),status=201)
+        self.request('/admin/openui/apps',changed,s,reader['token'],403)
+        self.request('/openui/apps/field_quick_view/data',space=s,token=reader['token'])

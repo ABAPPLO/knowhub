@@ -227,6 +227,8 @@ def authorize(db,m,path):
                                            '/admin/evidence/','/admin/versions/')) or
                            path in ('/admin/reviews','/admin/import','/admin/history','/admin/domain-packages') or
                            path=='/admin/domain-packages/preview')
+        if path.startswith(('/admin/ontology/','/admin/openui/')):
+            allowed=write
         if path=='/admin/domain-packages' and m=='POST':
             allowed=role=='publisher'
         if path.endswith(('/withdraw','/publish')) or path=='/admin/history':
