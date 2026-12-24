@@ -190,3 +190,24 @@ def preview(package, current=None):
         'same_content': bool(current and current.get('fingerprint') == package['fingerprint']),
         'sections': sections,
     }
+
+
+def dependency_closure(package, packages):
+    """Resolve exact-version dependencies into an ordered, cycle-safe set."""
+    available = {f"{p['package_id']}@{p['version']}": p for p in packages}
+    ordered, resolved, missing, pending = [], [], [], [(package, 0)]
+    seen = {package['package_id'] + '@' + package['version']}
+    while pending:
+        item, depth = pending.pop(0)
+        resolved.append((item['package_id'], item['version'], depth))
+        for dep in item.get('dependencies', []):
+            key = dep['package_id'] + '@' + dep['version']
+            target = available.get(key)
+            if not target:
+                missing.append(dep)
+                continue
+            if key not in seen:
+                seen.add(key)
+                ordered.append(target)
+                pending.append((target, depth + 1))
+    return ordered, missing

@@ -38,6 +38,11 @@ paths:
                         version: {type: string}
                         name: {type: string}
                         fingerprint: {type: string}
+                  items:
+                    type: array
+                    description: 当前领域包的精确版本依赖闭包
+                    items:
+                      $ref: '#/components/schemas/DomainPackage'
         '403': {$ref: '#/components/responses/Forbidden'}
     post:
       operationId: importDomainPackage

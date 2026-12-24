@@ -60,10 +60,27 @@ class Store(spaces.Storage):
             definitions.extend(snapshot.get('processes', []))
         package = self.get('config','domain_package') or {}
         definitions.extend(package.get('processes', []))
+        for active in self.active_domain_packages():
+            definitions.extend(active.get('processes', []))
         unique = {}
         for definition in definitions:
             unique.setdefault((definition.get('process_id'), definition.get('version_id')), definition)
         return list(unique.values())
+
+    def domain_package_registry(self):
+        registry = self.get('config','domain_package_registry') or {}
+        current = self.get('config','domain_package')
+        if current:
+            registry.setdefault(current['package_id']+'@'+current['version'], current)
+        return registry
+
+    def active_domain_packages(self):
+        current = self.get('config','domain_package')
+        if not current:
+            return []
+        closure, missing = domain_packages.dependency_closure(current, self.domain_package_registry().values())
+        require(not missing, '领域包依赖快照缺失', 'missing_dependency', 422)
+        return closure
 
     def process_definition(self, process_id, version_id):
         return next((p for p in self.process_definitions()
@@ -461,39 +478,59 @@ def route(db,m,path,d,q):
         if path == '/admin/domain-packages':
             if m == 'GET':
                 current = db.get('config','domain_package')
-                history = db.get('config','domain_package_versions') or {}
-                return 200, dict(item=current, versions=[{'package_id':p.get('package_id'),
+                registry = db.domain_package_registry()
+                return 200, dict(item=current,
+                        items=([current] if current else [])+db.active_domain_packages(),
+                        versions=[{'package_id':p.get('package_id'),
                     'version':p.get('version'),'name':p.get('name'),'fingerprint':p.get('fingerprint')}
-                    for p in history.values()])
+                    for p in registry.values()])
             package = domain_packages.validate_package(d.get('package'))
             current = db.get('config','domain_package')
             history = db.get('config','domain_package_versions') or {}
-            if current:
-                require(package['package_id'] == current['package_id'], '当前空间已有其他领域包，请先显式移除')
+            registry = db.domain_package_registry()
+            for prior in history.values():
+                registry.setdefault(prior['package_id']+'@'+prior['version'], prior)
+            closure, missing = domain_packages.dependency_closure(package, registry.values())
+            require(not missing, '依赖的领域包版本尚未导入', 'missing_dependency', 422,
+                    missing_dependencies=missing)
+            if current and package['package_id'] == current['package_id']:
                 require(d.get('expected_current_version') == current['version'],
                         '领域包版本已变化，请刷新预览后重试','version_conflict',409,
                         current_version=current['version'])
                 require(package['version'] != current['version'] or package['fingerprint'] == current['fingerprint'],
                         '内容变化时必须递增领域包版本')
-            require(package['version'] not in history or history[package['version']]['fingerprint']==package['fingerprint'],
+                require(package['version'] not in history or
+                        history[package['version']]['fingerprint']==package['fingerprint'],
+                        '已发布的领域包版本不可覆盖','version_conflict',409)
+                for prior in history.values():
+                    old_by_id={p['version_id']:p for p in prior.get('processes',[])}
+                    for process in package.get('processes',[]):
+                        if process['version_id'] in old_by_id:
+                            require(process==old_by_id[process['version_id']],
+                                    f"流程版本 {process['version_id']} 已发布，不可覆盖","version_conflict",409)
+                history[package['version']]=package
+                db.put('config','domain_package_versions',history)
+            elif not current:
+                history[package['version']]=package
+                db.put('config','domain_package_versions',history)
+            published = registry.get(package['package_id']+'@'+package['version'])
+            require(not published or published['fingerprint']==package['fingerprint'],
                     '已发布的领域包版本不可覆盖','version_conflict',409)
-            for prior in history.values():
-                old_by_id={p['version_id']:p for p in prior.get('processes',[])}
-                for process in package.get('processes',[]):
-                    if process['version_id'] in old_by_id:
-                        require(process==old_by_id[process['version_id']],
-                                f"流程版本 {process['version_id']} 已发布，不可覆盖","version_conflict",409)
-            history[package['version']]=package
-            db.put('config','domain_package_versions',history)
+            registry[package['package_id']+'@'+package['version']]=package
+            db.put('config','domain_package_registry',registry)
             db.put('config','domain_package',package)
             db.audit('导入领域包',package['package_id'],package['version'])
-            return 201 if not current else 200, dict(item=package)
+            same_package_update = current and package['package_id'] == current['package_id']
+            return 201 if not same_package_update else 200, dict(item=package,
+                    resolved_dependencies=[p['package_id']+'@'+p['version'] for p in closure])
         if path == '/admin/domain-packages/preview' and m == 'POST':
             package = domain_packages.validate_package(d.get('package'))
             current = db.get('config','domain_package')
-            if current:
-                require(package['package_id'] == current['package_id'], '当前空间已有其他领域包，请先显式移除')
-            return 200, dict(valid=True, preview=domain_packages.preview(package,current))
+            closure, missing = domain_packages.dependency_closure(package, db.domain_package_registry().values())
+            require(not missing, '依赖的领域包版本尚未导入', 'missing_dependency', 422,
+                    missing_dependencies=missing)
+            return 200, dict(valid=True, preview=domain_packages.preview(package,current),
+                    resolved_dependencies=[p['package_id']+'@'+p['version'] for p in closure])
         if path.startswith('/admin/studio/'):
             return studio.manage(db,m,path.removeprefix('/admin/studio/'),d,save_ref)
         if path.startswith('/admin/assets/'):
@@ -505,11 +542,18 @@ def route(db,m,path,d,q):
         result=studio.run(db,d,save_ref,standard=standard)
         return 200,studio.answer(db,result,d) if standard else result
     if path == '/knowledge/schema' and get:
-        package = db.get('config', 'domain_package') or {}
-        return 200, dict(space_id=db.sid, fields=db.current.get('fields', []),
-                         object_types=package.get('object_types', []),
-                         relationship_types=package.get('relationship_types', []),
-                         interfaces=package.get('interfaces', []), actions=package.get('actions', []))
+        packages = [db.get('config','domain_package') or {}] + db.active_domain_packages()
+        merged = {}
+        for section in ('object_types','relationship_types','interfaces','actions'):
+            values = {}
+            for package in packages:
+                for item in package.get(section, []):
+                    key = item['id']
+                    if key in values and values[key] != item:
+                        raise Problem(422,'domain_conflict',f"{section} 中 {key} 在依赖包之间定义不一致")
+                    values[key] = item
+            merged[section] = list(values.values())
+        return 200, dict(space_id=db.sid, fields=db.current.get('fields', []), **merged)
     if path=='/knowledge/pages' and get:
         return 200,dict(items=[{k:v for k,v in p.items() if k not in ('body','evidence_ids')} for p in db.items('live').values()])
     if path.startswith('/knowledge/assets/') and get:

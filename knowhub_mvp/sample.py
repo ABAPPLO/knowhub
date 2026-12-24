@@ -48,6 +48,9 @@ def install_sample(self,root,initial,advance):
     flow['version_id'] = y['ProcessDefinition']['version_id']
     flow['title'] = y['Procedure']['title']
     package['fingerprint'] = fingerprint({k:v for k,v in package.items() if k!='fingerprint'})
+    registry = self.get('config','domain_package_registry') or {}
+    registry[package['package_id']+'@'+package['version']] = package
+    self.put('config','domain_package_registry',registry)
     if legacy_flow:
         history = self.get('config','domain_package_versions') or {}
         history[package['version']] = package

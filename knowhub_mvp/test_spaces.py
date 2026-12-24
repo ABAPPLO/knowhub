@@ -86,6 +86,8 @@ class Spaces(unittest.TestCase):
             self.assertTrue(schema['object_types'])
             definitions=self.request('/process-definitions',space=sample)['items']
             self.assertEqual(definitions[0]['version_id'],flow['version_id'])
+            migrated.shutdown()
+            migrated.server_close()
 
     def test_isolation(self):
         a,b = self.create('研发'),self.create('工艺')
@@ -264,14 +266,38 @@ class Spaces(unittest.TestCase):
                                          'rule_ids':['temperature-range']},
                                         {'id':'done','type':'end'}],
                                'edges':[{'source':'measure','target':'done','outcome':'confirm'}]}]}
-        result=self.request('/admin/domain-packages/preview',{'package':package},s)
-        self.assertTrue(result['valid'])
+        result=self.request('/admin/domain-packages/preview',{'package':package},s,status=422)
+        self.assertEqual(result['missing_dependencies'],[{'package_id':'base-model','version':'2.1.0'}])
         bad=dict(package,version='1.0.1',processes=[dict(package['processes'][0],steps=[
             {'id':'measure','type':'task','form_fields':['unknown-field']},
             {'id':'done','type':'end'}])])
         self.request('/admin/domain-packages/preview',{'package':bad},s,status=422)
         bad_rule=dict(package,version='1.0.2',rules=[dict(package['rules'][0],minimum=100,maximum=10)])
         self.request('/admin/domain-packages/preview',{'package':bad_rule},s,status=422)
+
+    def test_domain_package_dependencies_resolve_exact_versions(self):
+        s=self.create('依赖闭包')
+        base={'package_id':'shared-quality-vocabulary','version':'1.2.0','name':'共享质量词表',
+              'object_types':[{'id':'Inspection','label':'检验项'}],
+              'relationship_types':[{'id':'APPLIES_TO','source_type':'Inspection','target_type':'Inspection'}]}
+        dependent={'package_id':'incoming-quality-flow','version':'1.0.0','name':'来料质量流程',
+                   'dependencies':[{'package_id':'shared-quality-vocabulary','version':'1.2.0'}],
+                   'processes':[{'id':'incoming-review','entry_step_id':'start',
+                                 'steps':[{'id':'start','type':'task'},{'id':'done','type':'end'}],
+                                 'edges':[{'source':'start','target':'done','outcome':'accept'}]}]}
+        missing=dict(dependent,dependencies=[{'package_id':'shared-quality-vocabulary','version':'1.3.0'}])
+        self.request('/admin/domain-packages/preview',{'package':missing},s,status=422)
+        self.request('/admin/domain-packages',{'package':base},s,status=201)
+        result=self.request('/admin/domain-packages',{'package':dependent},s,status=201)
+        self.assertEqual(result['resolved_dependencies'],['shared-quality-vocabulary@1.2.0'])
+        catalog=self.request('/admin/domain-packages',space=s)
+        self.assertEqual([x['package_id'] for x in catalog['items']],
+                         ['incoming-quality-flow','shared-quality-vocabulary'])
+        schema=self.request('/knowledge/schema',space=s)
+        self.assertEqual([x['id'] for x in schema['object_types']],['Inspection'])
+        self.assertEqual([x['process_id'] for x in self.request('/process-definitions',space=s)['items']],
+                         ['incoming-review'])
+        self.assertEqual(len(catalog['versions']),2)
 
     def test_process_dynamic_form_is_required_and_typed(self):
         s=self.create('动态表单')
